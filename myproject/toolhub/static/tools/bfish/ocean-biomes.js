@@ -81,7 +81,7 @@ RK_init=function(){
    carvePath(r,[a,b],path.r);
   }});
  });
- DEN_DEFS.forEach(function(d,i){var r=i<2?first:second;carvePath(r,[d.entry,[d.x,d.y]],175);carveChamber(r,d.x,d.y,d.r);d.rock=r;});
+ DEN_DEFS.slice(0,3).forEach(function(d,i){d.rock=i<2?first:second;});
  // One optional winding labyrinth is embedded in the third floor; open seas dominate elsewhere.
  carvePath(thirdA,MAZE_ROUTE.points,MAZE_ROUTE.r);
  carvePath(thirdA,[[12100,10800],[11400,10700]],220);carveChamber(thirdA,11400,10700,330);
@@ -106,7 +106,6 @@ RK_init=function(){
  var tube=shelf('熔岩管外壳',23200,13200,6400,1200,2,[71,43,54]);carvePath(tube,WORLD_ROUTES[9].points,330);carvePath(tube,[[23200,11900],[23200,14300]],220);carvePath(tube,WORLD_ROUTES[8].points,400);
  // The chimney must pass through both overlapping volcanic solids.
  RK_list.forEach(function(r){
-  if(r.name==='浅海珊瑚礁')DEN_DEFS.filter(function(d){return !d.vault;}).forEach(function(d){carvePath(r,[d.entry,[d.x,d.y]],210);});
   rkBake(r);
  });
 };
@@ -119,10 +118,11 @@ function biomeWater(x,y){
 }
 buildWorldAtlas=function(){
  if(OCEAN.atlasGeometry===RK_list)return;OCEAN.atlasGeometry=RK_list;
+ var survey=RK_list.map(surveyedRock);
  var c=newCanvas(160,Math.round(160*CONF.WORLD_H/CONF.WORLD_W)),g=c.getContext('2d'),im=g.createImageData(c.width,c.height),sc=c.width/CONF.WORLD_W;
  for(var y=0;y<c.height;y++)for(var x=0;x<c.width;x++){
   var wx=(x+.5)/sc,wy=(y+.5)/sc,k=(y*c.width+x)*4,col=biomeWater(wx,wy),solid=wy>floorAt(wx);
-  for(var j=0;j<RK_list.length;j++){var r=RK_list[j];if(wx<r.wx0||wx>r.wx1||wy<r.wy0||wy>r.wy1)continue;if(rkField(r,wx-r.ax,wy-r.ay)<0){col=r.tint||RK_TINT[r.z];solid=true;break;}}
+  for(var j=0;j<survey.length;j++){var r=survey[j];if(wx<r.wx0||wx>r.wx1||wy<r.wy0||wy>r.wy1)continue;if(rkField(r,wx-r.ax,wy-r.ay)<0){col=r.tint||RK_TINT[r.z];solid=true;break;}}
   if(solid&&wy>floorAt(wx))col=[19,25,38];im.data[k]=col[0];im.data[k+1]=col[1];im.data[k+2]=col[2];im.data[k+3]=255;
  }g.putImageData(im,0,0);OCEAN.atlas=c;MINIMAP_BASE=newCanvas(180,Math.round(180*CONF.WORLD_H/CONF.WORLD_W));MINIMAP_BASE.getContext('2d').drawImage(c,0,0,MINIMAP_BASE.width,MINIMAP_BASE.height);
 };
@@ -368,11 +368,11 @@ for(var herd=0;herd<12;herd++){
  DEN_DEFS.push({id:'vault-'+herd,x:c[0]+(herd%2?90:-90),y:c[1]+(herd%4<2?-80:80),entry:[10800,9700],r:180,name:'鲸骨迷宫儒艮群',min:38,vault:true,size:24+herd%3*3});
 }
 updateDugongDens=function(dt){
- OCEAN.denTimer+=dt;if(OCEAN.denTimer<1)return;OCEAN.denTimer=0;
+ OCEAN.denTimer+=dt;if(OCEAN.denTimer<.25)return;OCEAN.denTimer=0;
  DEN_DEFS.forEach(function(d,i){
   if(OCEAN.harvested[d.id]||dist2(player.x,player.y,d.x,d.y)>2200*2200)return;
-  if(!OCEAN.seen[d.id]&&dist2(player.x,player.y,d.x,d.y)<420*420){OCEAN.seen[d.id]=true;banner(d.iceDen?'发现冰下隐湾':d.vault?'发现鲸骨迷宫 · 深处聚集着限量儒艮群':'发现隐藏海草床 · '+d.name);}
-  if(fishes.some(function(f){return !f.dead&&f.rareDen===d.id;}))return;
+  if(!OCEAN.seen[d.id]&&atDenChamber(d)){var firstInVault=!d.vault||!DEN_DEFS.some(v=>v.vault&&OCEAN.seen[v.id]);OCEAN.seen[d.id]=true;if(firstInVault)banner(d.iceDen?'发现冰下隐湾':d.vault?'发现鲸骨迷宫 · 深处聚集着限量儒艮群':'发现隐藏海草床 · '+d.name);}
+  if(!OCEAN.seen[d.id]||fishes.some(function(f){return !f.dead&&f.rareDen===d.id;}))return;
   var f=fishPool.length?fishPool.pop():newFish();initHabitatFish(f,dugongSpec,d.x,d.y,d.size||20+i*3);f.rareDen=d.id;f.vault=!!d.vault;f.nutrition=d.vault?2.2:4.5;fishes.push(f);
  });
 };
@@ -467,7 +467,7 @@ drawExpeditionWorld=function(time){
  // Lava seams are inside the one-way tube, leaving a cool central lane.
  if(cam.x>18500&&cam.y>11500){ctx.strokeStyle='rgba(255,116,60,.65)';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(20900,13520);ctx.bezierCurveTo(22400,13470,24100,13580,25500,13500);ctx.stroke();}
  DEN_DEFS.forEach(function(d){
-  if(d.iceDen||d.vault||Math.abs(d.x-cam.x)>W/(2*cam.z)+400||Math.abs(d.y-cam.y)>H/(2*cam.z)+400)return;
+  if(!OCEAN.seen[d.id]||d.iceDen||d.vault||Math.abs(d.x-cam.x)>W/(2*cam.z)+400||Math.abs(d.y-cam.y)>H/(2*cam.z)+400)return;
   ctx.strokeStyle='#84b69c';ctx.lineWidth=2;
   for(var i=0;i<10;i++){var x=d.x-120+i*25,bands=surfaceBands(d.rock,x),y=bands.find(function(y){return y>d.y+20;});if(!y)continue;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+Math.sin(time+i)*15,y-40,x-10,y-75);ctx.stroke();}
   if(OCEAN.seen[d.id]){ctx.font='13px system-ui';ctx.fillStyle='#c2e1bd';ctx.textAlign='center';ctx.fillText(d.name,d.x,d.y-65);}
@@ -492,7 +492,7 @@ drawChart=function(){
  var scale=Math.min(r.width/CONF.WORLD_W,(r.height-36)/CONF.WORLD_H),ox=(r.width-CONF.WORLD_W*scale)/2,oy=30;
  g.font='11px system-ui';g.fillStyle='#adc8d4';g.fillText(r.width<650?'紫=水母 · 蓝箭头=单向激流 · 数字=体长':'横向陆架分层 · 紫色水母关口 · 蓝箭头为单向激流 · 数字为建议体长',8,15);
  g.save();g.translate(ox,oy);g.drawImage(OCEAN.atlas,0,0,CONF.WORLD_W*scale,CONF.WORLD_H*scale);
- g.setLineDash([3,4]);g.lineWidth=1;g.strokeStyle='#a8d4df88';WORLD_ROUTES.forEach(function(route){g.beginPath();route.points.forEach(function(p,i){if(!i)g.moveTo(p[0]*scale,p[1]*scale);else g.lineTo(p[0]*scale,p[1]*scale);});g.stroke();});g.setLineDash([]);
+ g.setLineDash([3,4]);g.lineWidth=1;g.strokeStyle='#a8d4df88';WORLD_ROUTES.forEach(function(route){if(route===MAZE_ROUTE)return;g.beginPath();route.points.forEach(function(p,i){if(!i)g.moveTo(p[0]*scale,p[1]*scale);else g.lineTo(p[0]*scale,p[1]*scale);});g.stroke();});g.setLineDash([]);
  var labels=[{x:900,y:1200,t:'珊瑚海 · 10+'},{x:20600,y:1200,t:'冰冠 · 40+'},{x:8500,y:5400,t:'蓝潮陆架 · 28+'},{x:9000,y:9300,t:'暮光 · 65+'},{x:20900,y:9800,t:'火山 · 100+'},{x:6500,y:14100,t:'利维坦深渊 · 125+'}];
  labels.forEach(function(p){g.font='12px system-ui';g.fillStyle='#e0edef';g.fillText(p.t,p.x*scale,p.y*scale);});
  SITES.forEach(function(p,i){g.fillStyle=expedition.sites[i]?'#a4e9b7':'#ffe1a2';g.beginPath();g.arc(p.x*scale,p.y*scale,3.5,0,Math.PI*2);g.fill();});
@@ -500,6 +500,7 @@ drawChart=function(){
  OCEAN_CURRENTS.forEach(function(flow){var dx=flow.b[0]-flow.a[0],dy=flow.b[1]-flow.a[1],length=Math.hypot(dx,dy),ux=dx/length,uy=dy/length,x=(flow.a[0]+flow.b[0])/2*scale,y=(flow.a[1]+flow.b[1])/2*scale;g.strokeStyle='#8de7ff';g.lineWidth=2;g.beginPath();g.moveTo(x-ux*12,y-uy*12);g.lineTo(x+ux*12,y+uy*12);g.lineTo(x+ux*3-uy*6,y+uy*3+ux*6);g.moveTo(x+ux*12,y+uy*12);g.lineTo(x+ux*3+uy*6,y+uy*3-ux*6);g.stroke();});
  g.fillStyle='#ffad77';g.font='13px system-ui';g.fillText('▲',VOLCANO.x*scale-5,VOLCANO.y*scale);
  g.fillStyle='#e7d8ae';g.font='11px system-ui';g.fillText('鲸骨迷宫 · 窄缝≤70',11000*scale,11000*scale);
+ DEN_DEFS.forEach(function(d){if(!DEN_TRAILS[d.id]||!OCEAN.seen[d.id])return;g.fillStyle='#bdd8b7';g.beginPath();g.arc(d.x*scale,d.y*scale,2.5,0,Math.PI*2);g.fill();});
  g.fillStyle='#fff6bd';g.beginPath();g.arc(player.x*scale,player.y*scale,4,0,Math.PI*2);g.fill();g.restore();
 };
 var syncBeforeBiomes=fullSync;
@@ -563,8 +564,6 @@ RK_init=function(){
    carvePath(r,[a,b],route.r);
   }});
   NARROW_SHORTCUTS.forEach(function(g){var a=g.points[0],b=g.points[1];if(a[0]+100<r.wx0||a[0]-100>r.wx1||b[1]+100<r.wy0||a[1]-100>r.wy1)return;carvePath(r,g.points,95);});
-  // Secret pockets remain connected even where an outcrop meets its parent shelf.
-  DEN_DEFS.filter(function(d){return !d.vault;}).forEach(function(d){var x=d.entry[0],y=d.entry[1];if(Math.max(x,d.x)+210<r.wx0||Math.min(x,d.x)-210>r.wx1||Math.max(y,d.y)+210<r.wy0||Math.min(y,d.y)-210>r.wy1)return;carvePath(r,[[x,y],[d.x,d.y]],210);});
   if(r.name!=='第三层：深渊顶板')SUPPLY_CACHES.forEach(function(p){if(p.x>r.wx0&&p.x<r.wx1&&p.y>r.wy0&&p.y<r.wy1)carveChamber(r,p.x,p.y,240);});
   rkBake(r);
  });
@@ -594,8 +593,9 @@ drawExpeditionWorld=function(time){
 function replaceWorldAtlas(canvas){OCEAN.atlas=canvas;MINIMAP_BASE.getContext('2d').clearRect(0,0,MINIMAP_BASE.width,MINIMAP_BASE.height);MINIMAP_BASE.getContext('2d').drawImage(canvas,0,0,MINIMAP_BASE.width,MINIMAP_BASE.height);}
 function requestWorldAtlas(forceFallback){
  if(V6.atlasRequested&&!forceFallback)return;V6.atlasRequested=true;
+ var survey=RK_list.map(surveyedRock);
  if(STREAM.worker&&!forceFallback){
-  var rocks=RK_list.map(function(r){return {ax:r.ax,ay:r.ay,blobs:r.blobs,boxes:r.boxes,organic:r.organic,caves:r.caves,rectCuts:r.rectCuts,temple:r.temple,mine:r.mine,k:r.k,z:r.z,tint:r.tint,terrainWave:r.terrainWave,wx0:r.wx0,wx1:r.wx1,wy0:r.wy0,wy1:r.wy1};});
+  var rocks=survey.map(function(r){return {ax:r.ax,ay:r.ay,blobs:r.blobs,boxes:r.boxes,organic:r.organic,caves:r.caves,rectCuts:r.rectCuts,temple:r.temple,mine:r.mine,k:r.k,z:r.z,tint:r.tint,terrainWave:r.terrainWave,wx0:r.wx0,wx1:r.wx1,wy0:r.wy0,wy1:r.wy1};});
   STREAM.worker.postMessage({type:'atlas',id:-1,rocks:rocks});return;
  }
  if(V6.atlasFallbackStarted)return;V6.atlasFallbackStarted=true;
@@ -603,7 +603,7 @@ function requestWorldAtlas(forceFallback){
  function batch(){var end=performance.now()+2;
   do{for(var x=0;x<c.width;x++){
    var wx=(x+.5)/c.width*CONF.WORLD_W,wy=(row+.5)/c.height*CONF.WORLD_H,col=biomeWater(wx,wy),k=(row*c.width+x)*4;
-   for(var i=0;i<RK_list.length;i++){var r=RK_list[i];if(wx<r.wx0||wx>r.wx1||wy<r.wy0||wy>r.wy1)continue;if(rkField(r,wx-r.ax,wy-r.ay)<0){col=r.tint||RK_TINT[r.z];break;}}
+   for(var i=0;i<survey.length;i++){var r=survey[i];if(wx<r.wx0||wx>r.wx1||wy<r.wy0||wy>r.wy1)continue;if(rkField(r,wx-r.ax,wy-r.ay)<0){col=r.tint||RK_TINT[r.z];break;}}
    if(wy>floorAt(wx))col=[19,25,38];im.data[k]=col[0];im.data[k+1]=col[1];im.data[k+2]=col[2];im.data[k+3]=255;
   }row++;}while(row<c.height&&performance.now()<end);
   if(row<c.height)setTimeout(batch,0);else{g.putImageData(im,0,0);replaceWorldAtlas(c);}

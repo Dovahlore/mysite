@@ -1,30 +1,51 @@
 /* World-anchored transitions and rear geology; nothing depends on the player's layer ID. */
 function oceanEase(a,b,v){var t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);}
-// Only the interior of the horizontal separating shelves is a crossing tunnel.
-// Its open approach ramps retain water/A behind them, not a widened rear-wall capsule.
-var PASSAGE_CORES=new Map();
-function buildLayerPassageCore(r){
- var base=Object.assign({},r,{caves:[],rectCuts:[]}),upper=[],lower=[],margin=145;
- for(var x=r.wx0+20;x<=r.wx1-20;x+=40){
-  var hits=[];for(var y=r.wy0;y<=r.wy1;y+=40)if(rkField(base,x-r.ax,y-r.ay)<-margin)hits.push(y);
-  if(!hits.length)continue;
-  function edge(lo,hi){for(var i=0;i<9;i++){var mid=(lo+hi)/2;if(rkField(base,x-r.ax,mid-r.ay)<-margin)hi=mid;else lo=mid;}return (lo+hi)/2;}
-  var top=edge(hits[0]-40,hits[0]),bottomLo=hits[hits.length-1],bottomHi=bottomLo+40;
-  for(var i=0;i<9;i++){var mid=(bottomLo+bottomHi)/2;if(rkField(base,x-r.ax,mid-r.ay)<-margin)bottomLo=mid;else bottomHi=mid;}
-  upper.push([x,top]);lower.push([x,(bottomLo+bottomHi)/2]);
+// A through-shaft has a back, but an arbitrary recess beside it doesn't.
+// Explicit passage/shelf pairs rather than "has caves", and a finite capsule
+// around each authored segment rather than painting a whole rock's hull.
+var SHAFT_REAR_ROUTES={
+ '第一层：珊瑚大陆架':['珊瑚潜井','蓝潮中井','冰冠裂口'],
+ '第二层：蓝潮断层':['西侧返程井','单向落潮','水母大门'],
+ '第三层：深渊顶板':['深渊入口','火山烟囱'],
+ '冰下神庙上层石基':['东侧回升井']
+};
+var SHAFT_REARS=[];
+function bakeShaftRear(r,route,a,b){
+ var pad=route.r+64,left=Math.max(r.wx0,Math.min(a[0],b[0])-pad),right=Math.min(r.wx1,Math.max(a[0],b[0])+pad),
+     top=Math.max(r.wy0,Math.min(a[1],b[1])-pad),bottom=Math.min(r.wy1,Math.max(a[1],b[1])+pad);
+ if(left>=right||top>=bottom)return;
+ var dx=b[0]-a[0],dy=b[1]-a[1],length2=dx*dx+dy*dy;
+ if(!length2)return;
+ var w=right-left,h=bottom-top,c=newCanvas(Math.ceil(w/6),Math.ceil(h/6)),g=c.getContext('2d'),
+     im=g.createImageData(c.width,c.height),base=Object.assign({},r,{caves:[],rectCuts:[]}),tint=[0,0,0],visible=false;
+ for(var y=0;y<c.height;y++)for(var x=0;x<c.width;x++){
+  var wx=left+(x+.5)*w/c.width,wy=top+(y+.5)*h/c.height,
+      u=clamp(((wx-a[0])*dx+(wy-a[1])*dy)/length2,0,1),
+      toAxis=Math.hypot(wx-a[0]-u*dx,wy-a[1]-u*dy),cross=oceanEase(0,118,pad-toAxis);
+  if(!cross)continue;
+  var inward=-rkField(base,wx-r.ax,wy-r.ay),mouth=oceanEase(4,330,inward);
+  if(!mouth)continue;
+  var rgba=geologyTint(r,wx,wy,tint),phase=wy*.017+wx*.0028+Math.sin(wx*.005)*1.5,
+      stratum=Math.sin(phase),splinter=Math.sin(phase*2.48+Math.sin(wx*.012)),
+      ledge=Math.max(0,splinter-.48)*Math.max(0,Math.sin(wx*.009+wy*.002)),
+      light=.348+.065*(1-mouth)+.034*stratum+.018*splinter+.090*ledge,i=4*(y*c.width+x);
+  im.data[i]=rgba[0]*light;im.data[i+1]=rgba[1]*light+3;im.data[i+2]=rgba[2]*light+10;
+  im.data[i+3]=Math.round(255*cross*mouth*.96);visible=true;
  }
- var path=new Path2D();upper.forEach((v,i)=>i?path.lineTo(v[0],v[1]):path.moveTo(v[0],v[1]));lower.reverse().forEach(v=>path.lineTo(v[0],v[1]));path.closePath();
- // Keep pre-existing side chambers and hidden dens: the restriction applies
- // only to route cuts crossing these horizontal shelves.
- for(var i=0;i<r.caves.length;i+=5){var a=[r.ax+r.caves[i],r.ay+r.caves[i+1]],b=[r.ax+r.caves[i+2],r.ay+r.caves[i+3]],radius=r.caves[i+4],crossing=WORLD_ROUTES.some(route=>route.points.some((q,j)=>j&&Math.hypot(q[0]-b[0],q[1]-b[1])<1&&Math.hypot(route.points[j-1][0]-a[0],route.points[j-1][1]-a[1])<1));if(crossing)continue;
-  path.moveTo(a[0]+radius,a[1]);path.arc(a[0],a[1],radius,0,Math.PI*2);path.moveTo(b[0]+radius,b[1]);path.arc(b[0],b[1],radius,0,Math.PI*2);
-  var dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(len){var nx=-dy/len*radius,ny=dx/len*radius;path.moveTo(a[0]+nx,a[1]+ny);path.lineTo(a[0]-nx,a[1]-ny);path.lineTo(b[0]-nx,b[1]-ny);path.lineTo(b[0]+nx,b[1]+ny);path.closePath();}
- }
- return {path:path,upper:upper,lower:lower};
+ if(!visible)return;g.putImageData(im,0,0);SHAFT_REARS.push({left,top,right,bottom,c,route:route.name});
 }
-var bakeBeforePassageAtmosphere=bakeBackgrounds;
-bakeBackgrounds=async function(){await bakeBeforePassageAtmosphere();await bootYield();PASSAGE_CORES.clear();RK_list.forEach(r=>{if(/^第[一二三]层：/.test(r.name))PASSAGE_CORES.set(r,buildLayerPassageCore(r));});};
-function clipLayerPassageRear(r){var core=PASSAGE_CORES.get(r);if(core)ctx.clip(core.path);}
+var bakeBeforeShaftRears=bakeBackgrounds;
+bakeBackgrounds=async function(){await bakeBeforeShaftRears();SHAFT_REARS.length=0;
+ for(var r of RK_list)for(var name of SHAFT_REAR_ROUTES[r.name]||[]){
+  var route=WORLD_ROUTES.find(q=>q.name===name);if(!route)continue;
+  for(var j=1;j<route.points.length;j++)bakeShaftRear(r,route,route.points[j-1],route.points[j]);
+  await bootYield();
+ }
+};
+function drawShaftRears(l,t,right,bottom){
+ for(var p of SHAFT_REARS)if(p.left<right&&p.right>l&&p.top<bottom&&p.bottom>t)
+  ctx.drawImage(p.c,p.left,p.top,p.right-p.left,p.bottom-p.top);
+}
 function drawLivingSky(time,left,right,top){
  ctx.save();ctx.clip();var sky=ctx.createLinearGradient(0,Math.min(top,-1700),0,0);sky.addColorStop(0,'#477fae');sky.addColorStop(.55,'#86c4df');sky.addColorStop(.86,'#c9e6e9');sky.addColorStop(1,'#e4eee4');ctx.fillStyle=sky;ctx.fillRect(left,top,right-left,-top+30);
  var sx=cam.x+(3200-cam.x)*.12,sy=-650;var glow=ctx.createRadialGradient(sx,sy,20,sx,sy,400);glow.addColorStop(0,'#fff6d5a0');glow.addColorStop(1,'#fff3d000');ctx.fillStyle=glow;ctx.fillRect(sx-400,sy-400,800,800);ctx.fillStyle='#fff6df';ctx.beginPath();ctx.arc(sx,sy,42,0,Math.PI*2);ctx.fill();

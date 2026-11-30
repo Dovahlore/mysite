@@ -1,5 +1,5 @@
 'use strict';
-importScripts('geology-color.js?v=6.35','cavern-paint.js?v=6.35');
+importScripts('geology-color.js?v=6.37','cavern-paint.js?v=6.37');
 var CONF={WORLD_W:27200,WORLD_H:15800};var FLOOR;var FSTRIP_H=3350,FSTRIP_BS=.35,FSTRIP_Y0=12450;var RK_TINT=[[96,112,116],[98,104,120],[54,72,94],[80,98,112]];var seed=1;
 function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function lerp(a,b,t){return a+(b-a)*t;}
@@ -264,10 +264,9 @@ function fillRockRows(r,im,from,to){
  for(var y=from;y<to;y++)for(var x=0;x<im.width;x++){
   var px=r.ox+(x+.5)*r.w/im.width,py=r.oy+(y+.5)*r.h/im.height,d=rkField(r,px,py),i=(y*im.width+x)*4;
   if(d>Math.max(r.w/im.width,r.h/im.height))continue;
-  var lightD=terrainLightDistance(r,px,py,d),tint=geologyTint(r,px+r.ax,py+r.ay,tintBuffer),shade=(.72+.28*Math.exp(Math.min(lightD,0)/180))*(1+.06*Math.sin((py+r.ay)*.017+(px+r.ax)*.002));
-  shade*=.96+.04*Math.sin((px+r.ax)*.035+Math.sin((py+r.ay)*.022)*2);
-  var rim=1+.22*Math.exp(Math.min(lightD,0)/14);
-  if(r.temple||r.mine){var wx=px+r.ax,wy=py+r.ay,row=Math.floor(wy/88),jx=((wx+(row%2)*110)%220+220)%220,jy=((wy%88)+88)%88;shade=r.mine?.7+.07*Math.sin(wx*.013+Math.sin(wy*.011)*2)*Math.sin(wy*.019):(jx<3||jy<3)?.49:.77+.03*Math.sin(wx*.04)*Math.sin(wy*.03);}
+  var wx=px+r.ax,wy=py+r.ay,lightD=terrainLightDistance(r,px,py,d),
+      tint=geologyTint(r,wx,wy,tintBuffer),shade=geologyFaceLight(r,wx,wy,lightD);
+  var rim=1+.20*Math.exp(Math.min(lightD,0)/14);
 
   im.data[i]=tint[0]*shade*rim;im.data[i+1]=tint[1]*shade*rim;im.data[i+2]=tint[2]*shade*rim;
   im.data[i+3]=clamp(.5-d/Math.max(r.w/im.width,r.h/im.height),0,1)*255;

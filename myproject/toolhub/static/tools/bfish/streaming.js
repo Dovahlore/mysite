@@ -2,7 +2,7 @@
 'use strict';
 var STREAM_CHUNK=2048;
 var STREAM={worker:null,busy:null,disabled:false,job:0,resident:0,maxBytes:(navigator.deviceMemory&&navigator.deviceMemory<=2?32:window.innerWidth<700?64:96)*1024*1024,loaded:0,evicted:0,failed:0,fallback:null,frame:0,nextScan:0,scanCount:0,lastScan:null,entries:null};
-var streamWorkerURL=new URL('streaming-worker.js?v=6.35',document.currentScript.src).href;
+var streamWorkerURL=new URL('streaming-worker.js?v=6.37',document.currentScript.src).href;
 var originalRockBake=rkBake;
 function rockBounds(r){
  var x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
@@ -22,10 +22,9 @@ function fillRockRows(r,im,from,to){
  for(var y=from;y<to;y++)for(var x=0;x<im.width;x++){
   var px=r.ox+(x+.5)*r.w/im.width,py=r.oy+(y+.5)*r.h/im.height,d=rkField(r,px,py),i=(y*im.width+x)*4;
   if(d>Math.max(r.w/im.width,r.h/im.height))continue;
-  var lightD=terrainLightDistance(r,px,py,d),tint=geologyTint(r,px+r.ax,py+r.ay,tintBuffer),shade=(.72+.28*Math.exp(Math.min(lightD,0)/180))*(1+.06*Math.sin((py+r.ay)*.017+(px+r.ax)*.002));
-  shade*=.96+.04*Math.sin((px+r.ax)*.035+Math.sin((py+r.ay)*.022)*2);
-  var rim=1+.22*Math.exp(Math.min(lightD,0)/14);
-  if(r.temple||r.mine){var wx=px+r.ax,wy=py+r.ay,row=Math.floor(wy/88),jx=((wx+(row%2)*110)%220+220)%220,jy=((wy%88)+88)%88;shade=r.mine?.7+.07*Math.sin(wx*.013+Math.sin(wy*.011)*2)*Math.sin(wy*.019):(jx<3||jy<3)?.49:.77+.03*Math.sin(wx*.04)*Math.sin(wy*.03);}
+  var wx=px+r.ax,wy=py+r.ay,lightD=terrainLightDistance(r,px,py,d),
+      tint=geologyTint(r,wx,wy,tintBuffer),shade=geologyFaceLight(r,wx,wy,lightD);
+  var rim=1+.20*Math.exp(Math.min(lightD,0)/14);
 
   im.data[i]=tint[0]*shade*rim;im.data[i+1]=tint[1]*shade*rim;im.data[i+2]=tint[2]*shade*rim;
   im.data[i+3]=clamp(.5-d/Math.max(r.w/im.width,r.h/im.height),0,1)*255;
@@ -53,7 +52,7 @@ function buildTerrainTiles(){
   r.tiles=[];
   for(var y=0;y<r.h;y+=768)for(var x=0;x<r.w;x+=768){
    var t={ax:r.ax,ay:r.ay,blobs:r.blobs,boxes:r.boxes,tint:r.tint,organic:r.organic,fusionNeighbors:r.fusionNeighbors,ship:!!r.ship,ice:!!r.ice,terrainWave:r.terrainWave,caves:r.caves,rectCuts:r.rectCuts,temple:r.temple,mine:r.mine,k:r.k,glow:r.glow,z:r.z,ox:r.ox+x,oy:r.oy+y,w:Math.min(768,r.w-x),h:Math.min(768,r.h-y),wx0:r.wx0+x,wy0:r.wy0+y,tile:true,textureScale:window.innerWidth<700?1:1.35,streamBytes:0,streamPending:false,streamTouch:0,preview:null,spr:null};
-   t.wx1=t.wx0+t.w;t.wy1=t.wy0+t.h;
+   t.wx1=t.wx0+t.w;t.wy1=t.wy0+t.h;t.parentRock=r;
    // Skip rectangles entirely outside a rock or wholly within a large cave.
    var padding=Math.hypot(t.w,t.h)/2,centerDistance=rkField(r,t.ox+t.w/2,t.oy+t.h/2);
    if(centerDistance>padding+10)continue;
@@ -72,6 +71,39 @@ function evictStreamEntry(e){
  if(!e.streamBytes)return;var t=textureOf(e);if(t&&typeof t.close==='function')t.close();
  STREAM.resident-=e.streamBytes;e.streamBytes=0;e.loadedScale=0;setTexture(e,e.preview);STREAM.evicted++;
 }
+// Sample the complete preview under the tile clip and retain it along a
+// streamed tile's edges. Both paths use the same world-to-preview transform.
+var rockTileFeatherMask=null,rockTileScratch=null;
+function terrainTileMask(){
+ if(rockTileFeatherMask)return rockTileFeatherMask;
+ var side=128,fade=10,c=newCanvas(side,side),g=c.getContext('2d');
+ for(var axis=0;axis<2;axis++){
+  var gr=g.createLinearGradient(0,0,axis?0:side,axis?side:0);
+  gr.addColorStop(0,'#0000');gr.addColorStop(.012,'#0000');
+  gr.addColorStop(fade/side,'#000');gr.addColorStop(1-fade/side,'#000');
+  gr.addColorStop(.988,'#0000');gr.addColorStop(1,'#0000');
+  g.globalCompositeOperation=axis?'destination-in':'source-over';
+  g.fillStyle=gr;g.fillRect(0,0,side,side);
+ }
+ rockTileFeatherMask=c;return c;
+}
+function featherStreamedRock(e,texture){
+ var rock=e.parentRock;
+ if(!rock||!rock.preview||rock.preview.width<=2)return texture;
+ var w=texture.width,h=texture.height,out=newCanvas(w,h),g=out.getContext('2d'),mask=terrainTileMask();
+ // Clip is the output bounds, not a cropped source region that clamps interpolation.
+ g.drawImage(rock.preview,(rock.ox-e.ox)*w/e.w,(rock.oy-e.oy)*h/e.h,rock.w*w/e.w,rock.h*h/e.h);
+ g.globalCompositeOperation='destination-out';g.drawImage(mask,0,0,w,h);
+ if(!rockTileScratch)rockTileScratch=newCanvas(w,h);
+ if(rockTileScratch.width!==w)rockTileScratch.width=w;
+ if(rockTileScratch.height!==h)rockTileScratch.height=h;
+ var layer=rockTileScratch.getContext('2d');layer.globalCompositeOperation='copy';layer.drawImage(texture,0,0);
+ layer.globalCompositeOperation='destination-in';layer.drawImage(mask,0,0,w,h);
+ // Sum weighted, premultiplied color/alpha (not two source-over layers).
+ g.globalCompositeOperation='lighter';g.drawImage(rockTileScratch,0,0);
+ if(texture.close)texture.close();
+ return out;
+}
 function finishStream(e,texture){
  e.streamPending=false;STREAM.nextScan=0;var now=performance.now(),v=streamView(),x=e.blobs?e.wx0:e.x,y=e.blobs?e.wy0:FSTRIP_Y0,h=e.blobs?e.h:FSTRIP_H;
  if(x>v.r+768||x+e.w<v.l-768||y>v.b+768||y+h<v.t-768){if(texture.close)texture.close();return;}
@@ -79,6 +111,7 @@ function finishStream(e,texture){
  var reclaimable=entries.reduce((sum,other)=>sum+other.streamBytes,0);
  if(bytes>STREAM.maxBytes||STREAM.resident-oldBytes+bytes-reclaimable>STREAM.maxBytes){if(texture.close)texture.close();e.streamRetry=now+600;return;}
  while(STREAM.resident-oldBytes+bytes>STREAM.maxBytes&&entries.length)evictStreamEntry(entries.shift());
+ if(e.tile)texture=featherStreamedRock(e,texture);
  var old=textureOf(e);setTexture(e,texture);if(old&&old!==e.preview&&old!==texture&&old.close)old.close();e.streamBytes=bytes;e.loadedScale=e.streamRequestScale||e.textureScale||1;STREAM.resident+=bytes-oldBytes;STREAM.loaded++;
 }
 function startStreamWorker(){

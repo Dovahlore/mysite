@@ -140,8 +140,17 @@ RK_draw=function(time){
   if(!rock.tiles){ctx.drawImage(rock.spr,rock.wx0,rock.wy0,rock.w,rock.h);continue;}
   for(var j=0;j<rock.tiles.length;j++){
    var tile=rock.tiles[j];if(tile.wx1<l||tile.wx0>r||tile.wy1<t||tile.wy0>b)continue;
-   if(tile.streamBytes)ctx.drawImage(tile.spr,tile.wx0,tile.wy0,tile.w,tile.h);
-   else ctx.drawImage(rock.preview,(tile.ox-rock.ox)/rock.w*rock.preview.width,(tile.oy-rock.oy)/rock.h*rock.preview.height,tile.w/rock.w*rock.preview.width,tile.h/rock.h*rock.preview.height,tile.wx0,tile.wy0,tile.w,tile.h);
+   // Subpixel raster clips can both round inward along shared tile borders.
+   // The feathered edges use the same overview, so a narrow bleed safely
+   // seals the hairline whether either neighbor is loaded or still pending.
+   var bleed=2,left=tile.wx0>rock.wx0?bleed:0,top=tile.wy0>rock.wy0?bleed:0,
+       right=tile.wx1<rock.wx1?bleed:0,bottom=tile.wy1<rock.wy1?bleed:0;
+   var x=tile.wx0-left,y=tile.wy0-top,w=tile.w+left+right,h=tile.h+top+bottom;
+   if(tile.streamBytes)ctx.drawImage(tile.spr,x,y,w,h);
+   else{
+    if(!tile.previewClip){tile.previewClip=new Path2D();tile.previewClip.rect(x,y,w,h);}
+    ctx.save();ctx.clip(tile.previewClip);ctx.drawImage(rock.preview,rock.wx0,rock.wy0,rock.w,rock.h);ctx.restore();
+   }
   }
  }
 };
@@ -259,7 +268,7 @@ drawExpeditionWorld=function(time){
  });
  DEN_DEFS.forEach(function(d){
   if(Math.abs(d.x-cam.x)>W/(2*cam.z)+500||Math.abs(d.y-cam.y)>H/(2*cam.z)+500)return;
-  if(d.iceDen)return;
+  if(d.iceDen||!OCEAN.seen[d.id])return;
   // A readable little sea-grass meadow marks the reward chamber itself.
   ctx.strokeStyle='#77bea5';ctx.lineWidth=3;
   for(var i=0;i<16;i++){var x=d.x-230+i*30,bands=surfaceBands(d.rock,x),y=bands.find(function(y){return y>d.y+60;});if(!y)continue;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x-15+Math.sin(time+i)*8,y-45,x+Math.sin(time*.7+i)*18,y-90-i%3*16);ctx.stroke();}
