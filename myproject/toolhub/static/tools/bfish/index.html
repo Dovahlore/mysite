@@ -2576,7 +2576,7 @@ function updateFish(f, dt){
 }
 
 // ==================== 主更新 ====================
-var mouseSX = 0, mouseSY = 0, sprintPointer = false, touchCount = 0;
+var mouseSX = 0, mouseSY = 0, sprintPointer = false;
 var keys = {};
 function update(dt){
   if (gameState !== "playing") return;
@@ -3456,7 +3456,7 @@ function drawHUD(time){
     ctx.fillStyle = "#cfeaff";
     ctx.font = "13px system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("移动鼠标游动 · 按住左键/双指冲刺 · Shift 也可冲刺", W / 2, H - 46);
+    ctx.fillText(window.MOBILE_INPUT && MOBILE_INPUT.enabled ? "左侧摇杆游动 · 按住右侧冲刺" : "移动鼠标游动 · 按住左键或 Shift 冲刺", W / 2, H - 46);
     ctx.fillText("红色虚线圈 = 能吃你的大鱼, 快跑!", W / 2, H - 26);
     ctx.textAlign = "left";
     ctx.globalAlpha = 1;
@@ -3484,7 +3484,7 @@ function drawStartScreen(time){
     "美人鱼巡游掉星星, 收集星星有几率获得 Buff: 磁铁 · 疾速 · 护盾 · 双倍",
     "连续快速进食触发连击倍率",
     "",
-    "操作: 鼠标/触摸移动 · 按住左键或第二根手指冲刺 · WASD 也可",
+    window.MOBILE_INPUT && MOBILE_INPUT.enabled ? "操作：左侧摇杆游动 · 按住右侧冲刺" : "操作：移动鼠标 / WASD / 方向键游动 · 左键 / Shift 冲刺",
     "空格暂停 · R 重开 · M 静音"
   ];
   for (var i = 0; i < lines.length; i++){
@@ -3553,23 +3553,24 @@ function startOrRestart(){
     gameState = "playing";
   }
 }
+function isCursorInput(e){ return e.pointerType === "mouse" || e.pointerType === "pen"; }
 canvas.addEventListener("pointermove", function(e){
+  if (!isCursorInput(e) || (window.MOBILE_INPUT && MOBILE_INPUT.enabled)) return;
   mouseSX = e.clientX; mouseSY = e.clientY;
+  if ((e.buttons & 1) === 0) sprintPointer = false;
 });
 canvas.addEventListener("pointerdown", function(e){
-  initAudio();
-  try { canvas.setPointerCapture(e.pointerId); } catch (err) {} // 画布外松开也能收到 up
-  mouseSX = e.clientX; mouseSY = e.clientY;
-  touchCount++;
-  sprintPointer = (e.pointerType === "mouse") ? ((e.buttons & 1) !== 0 || touchCount > 1) : (touchCount > 1);
+  if (isCursorInput(e) && !(window.MOBILE_INPUT && MOBILE_INPUT.enabled)){
+    mouseSX = e.clientX; mouseSY = e.clientY;
+    if (e.button !== 0) return;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {} // Release outside the canvas still ends sprinting.
+    sprintPointer = true;
+  }
   startOrRestart();
 });
-canvas.addEventListener("pointerup", function(e){
-  touchCount = Math.max(0, touchCount - 1);
-  if (touchCount === 0) sprintPointer = false;
-});
-canvas.addEventListener("pointercancel", function(){
-  touchCount = 0; sprintPointer = false;
+function endCursorSprint(e){ if (isCursorInput(e)) sprintPointer = false; }
+["pointerup", "pointercancel", "lostpointercapture"].forEach(function(name){
+  canvas.addEventListener(name,endCursorSprint);
 });
 canvas.addEventListener("contextmenu", function(e){ e.preventDefault(); });
 document.addEventListener("keydown", function(e){
@@ -3589,7 +3590,7 @@ document.addEventListener("keydown", function(e){
 document.addEventListener("keyup", function(e){ keys[e.code] = false; });
 window.addEventListener("resize", resizeCanvas);
 window.addEventListener("blur", function(){
-  keys = {}; sprintPointer = false; touchCount = 0; // 切走窗口清残留输入
+  keys = {}; sprintPointer = false; // 切走窗口清残留输入
   if (gameState === "playing") gameState = "paused";
 });
 
@@ -3641,57 +3642,57 @@ function resetGame(){
 }
 
 </script>
-<script src="expedition.js?v=6.41"></script>
-<script src="ocean-world.js?v=6.41"></script>
-<script src="ocean-biomes.js?v=6.41"></script>
-<script src="wildlife.js?v=6.41"></script>
-<script src="reef-polish.js?v=6.41"></script>
-<script src="geology-color.js?v=6.41"></script>
-<script src="streaming.js?v=6.41"></script>
-<script src="mobile-controls.js?v=6.41"></script>
-<script src="field-guide.js?v=6.41"></script>
-<script src="ocean-life.js?v=6.41"></script>
-<script src="treasure-art.js?v=6.41"></script>
-<script src="prey-markers.js?v=6.41"></script>
-<script src="living-ocean.js?v=6.41"></script>
-<script src="ocean-refinement.js?v=6.41"></script>
-<script src="decor-art.js?v=6.41"></script>
-<script src="world-details.js?v=6.41"></script>
-<script src="variety-art.js?v=6.41"></script>
-<script src="habitat-scenery.js?v=6.41"></script>
-<script src="seabed-life.js?v=6.41"></script>
-<script src="ocean-backdrops.js?v=6.41"></script>
-<script src="ocean-foreground.js?v=6.41"></script>
-<script src="cavern-paint.js?v=6.41"></script>
-<script src="cavern-world.js?v=6.41"></script>
-<script src="surface-attachments.js?v=6.41"></script>
-<script src="cave-air.js?v=6.41"></script>
-<script src="coral-expansion.js?v=6.41"></script>
-<script src="surface-wildlife.js?v=6.41"></script>
-<script src="stable-a-landscape.js?v=6.41"></script>
-<script src="benthic-contact.js?v=6.41"></script>
-<script src="orca-ecology.js?v=6.41"></script>
-<script src="shoal-life.js?v=6.41"></script>
-<script src="depth-bottom-life.js?v=6.41"></script>
-<script src="abyss-world.js?v=6.41"></script>
-<script src="abyss-gardens.js?v=6.41"></script>
-<script src="abyss-life.js?v=6.41"></script>
-<script src="lost-realms.js?v=6.41"></script>
-<script src="ruins-art.js?v=6.41"></script>
-<script src="ocean-atmosphere.js?v=6.41"></script>
-<script src="abyss-diversity.js?v=6.41"></script>
-<script src="supply-art.js?v=6.41"></script>
-<script src="layer-flora.js?v=6.41"></script>
-<script src="main-route-linkage.js?v=6.41"></script>
-<script src="rock-gallery.js?v=6.41"></script>
-<script src="terrain-joins.js?v=6.41"></script>
-<script src="optional-den-trails.js?v=6.41"></script>
-<script src="cave-mouth-light.js?v=6.41"></script>
-<script src="ocean-relics.js?v=6.41"></script>
-<script src="seabed-salvage.js?v=6.41"></script>
-<script src="deep-fluorite.js?v=6.41"></script>
-<script src="caldera-world.js?v=6.41"></script>
-<script src="portal-fragments.js?v=6.41"></script>
+<script src="expedition.js?v=6.42"></script>
+<script src="ocean-world.js?v=6.42"></script>
+<script src="ocean-biomes.js?v=6.42"></script>
+<script src="wildlife.js?v=6.42"></script>
+<script src="reef-polish.js?v=6.42"></script>
+<script src="geology-color.js?v=6.42"></script>
+<script src="streaming.js?v=6.42"></script>
+<script src="mobile-controls.js?v=6.42"></script>
+<script src="field-guide.js?v=6.42"></script>
+<script src="ocean-life.js?v=6.42"></script>
+<script src="treasure-art.js?v=6.42"></script>
+<script src="prey-markers.js?v=6.42"></script>
+<script src="living-ocean.js?v=6.42"></script>
+<script src="ocean-refinement.js?v=6.42"></script>
+<script src="decor-art.js?v=6.42"></script>
+<script src="world-details.js?v=6.42"></script>
+<script src="variety-art.js?v=6.42"></script>
+<script src="habitat-scenery.js?v=6.42"></script>
+<script src="seabed-life.js?v=6.42"></script>
+<script src="ocean-backdrops.js?v=6.42"></script>
+<script src="ocean-foreground.js?v=6.42"></script>
+<script src="cavern-paint.js?v=6.42"></script>
+<script src="cavern-world.js?v=6.42"></script>
+<script src="surface-attachments.js?v=6.42"></script>
+<script src="cave-air.js?v=6.42"></script>
+<script src="coral-expansion.js?v=6.42"></script>
+<script src="surface-wildlife.js?v=6.42"></script>
+<script src="stable-a-landscape.js?v=6.42"></script>
+<script src="benthic-contact.js?v=6.42"></script>
+<script src="orca-ecology.js?v=6.42"></script>
+<script src="shoal-life.js?v=6.42"></script>
+<script src="depth-bottom-life.js?v=6.42"></script>
+<script src="abyss-world.js?v=6.42"></script>
+<script src="abyss-gardens.js?v=6.42"></script>
+<script src="abyss-life.js?v=6.42"></script>
+<script src="lost-realms.js?v=6.42"></script>
+<script src="ruins-art.js?v=6.42"></script>
+<script src="ocean-atmosphere.js?v=6.42"></script>
+<script src="abyss-diversity.js?v=6.42"></script>
+<script src="supply-art.js?v=6.42"></script>
+<script src="layer-flora.js?v=6.42"></script>
+<script src="main-route-linkage.js?v=6.42"></script>
+<script src="rock-gallery.js?v=6.42"></script>
+<script src="terrain-joins.js?v=6.42"></script>
+<script src="optional-den-trails.js?v=6.42"></script>
+<script src="cave-mouth-light.js?v=6.42"></script>
+<script src="ocean-relics.js?v=6.42"></script>
+<script src="seabed-salvage.js?v=6.42"></script>
+<script src="deep-fluorite.js?v=6.42"></script>
+<script src="caldera-world.js?v=6.42"></script>
+<script src="portal-fragments.js?v=6.42"></script>
 <script>
 // 链接限定的地图预览，普通游戏保持原有规则。
 var mapPreview = new URLSearchParams(location.search).get('preview') === 'map';
