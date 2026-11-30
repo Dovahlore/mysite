@@ -1,15 +1,32 @@
 /* A growing orca and a layered regional food web; append species to preserve guide save keys. */
-function paintOrca(g,s,phase){g.save();g.scale(s,s);var age=clamp((s-10)/100,0,1),wag=Math.sin(phase)*.13;
+function orcaBitePose(elapsed){
+ // Fast gape, deliberate close and a softer throat pulse as the fish is swallowed.
+ var t=elapsed??.34, rising=clamp(t/.075,0,1), closing=clamp((t-.075)/.12,0,1);
+ return {open:rising*(1-closing*closing*(3-2*closing)), swallow:Math.sin(Math.PI*clamp((t-.15)/.19,0,1))};
+}
+function paintOrcaMouth(g,skin,open){
+ var depth=.31*open,tip=1.03-.055*open,bottom=.165+depth;
+ g.fillStyle='#160f1a';g.strokeStyle='#7a9297';g.lineWidth=.012;
+ g.beginPath();g.moveTo(.645,.104);g.quadraticCurveTo(.86,.13,1.025,.065);g.quadraticCurveTo(1.005,.17+depth*.45,tip,bottom);g.quadraticCurveTo(.88,bottom-.018,.645,.104);g.closePath();g.fill();g.stroke();
+ g.fillStyle='#966f77';g.beginPath();g.moveTo(.763,.155+depth*.28);g.quadraticCurveTo(.87,.145+depth*.72,tip-.02,bottom-.024);g.quadraticCurveTo(.86,bottom-.022,.763,.155+depth*.28);g.fill();
+ if(open>.24){g.fillStyle='#e6e3d6';for(var j=0;j<3;j++){var x=.83+j*.055,y=.107-j*.01;g.beginPath();g.moveTo(x-.011,y);g.lineTo(x+.012,y);g.lineTo(x+.004,y+.04*open);g.closePath();g.fill();}}
+ g.fillStyle=skin;g.beginPath();g.moveTo(.645,.106);g.quadraticCurveTo(.80,.19+depth*.48,tip,bottom-.034);g.quadraticCurveTo(tip+.012,bottom+.045,.85,.24+depth*.85);g.quadraticCurveTo(.72,.22+depth*.46,.645,.106);g.closePath();g.fill();g.stroke();
+ g.strokeStyle='#d1e0d9';g.lineWidth=.022;g.beginPath();g.moveTo(.78,.204+depth*.62);g.quadraticCurveTo(.89,bottom+.024,tip-.031,bottom+.003);g.stroke();
+}
+function paintOrca(g,s,phase,biteAge,power){
+ g.save();g.scale(s,s);
+ var age=clamp((s-10)/100,0,1),wag=Math.sin(phase)*(.13+.25*(power||0)),bite=orcaBitePose(biteAge);
+
  g.save();g.translate(-.91,.02);g.rotate(wag);g.fillStyle='#1a303e';g.beginPath();g.moveTo(.05,-.06);g.bezierCurveTo(-.15,-.12,-.28,-.3,-.53,-.3);g.quadraticCurveTo(-.48,-.1,-.29,.02);g.quadraticCurveTo(-.5,.13,-.55,.29);g.bezierCurveTo(-.28,.28,-.16,.1,.05,.08);g.closePath();g.fill();g.restore();
  g.fillStyle='#1a2c3a';g.strokeStyle='#728b97';g.lineWidth=.012;g.beginPath();g.moveTo(-.35,-.29);g.bezierCurveTo(-.24,-.55,-.17,-(.72+age*.35),-.04,-(.78+age*.35));g.quadraticCurveTo(.03,-.61,.22,-.34);g.closePath();g.fill();g.stroke();
  var skin=g.createLinearGradient(0,-.45,0,.48);skin.addColorStop(0,'#496374');skin.addColorStop(.3,'#172c3a');skin.addColorStop(.7,'#0e202b');skin.addColorStop(1,'#2c4754');g.fillStyle=skin;g.strokeStyle='#6e8b96';g.beginPath();g.moveTo(-1.01,.01);g.bezierCurveTo(-.62,-.13,-.69,-.38,-.21,-.42);g.bezierCurveTo(.29,-.48,.83,-.39,1.01,-.16);g.quadraticCurveTo(1.12,-.01,1.02,.16);g.bezierCurveTo(.8,.43,.12,.46,-.31,.28);g.quadraticCurveTo(-.7,.1,-1.01,.01);g.closePath();g.fill();g.stroke();
- g.fillStyle='#e5efea';g.beginPath();g.moveTo(1.03,.095);g.bezierCurveTo(.73,.1,.63,.29,.21,.26);g.bezierCurveTo(-.02,.23,-.13,.14,-.34,.13);g.quadraticCurveTo(-.24,.34,.04,.36);g.bezierCurveTo(.43,.45,.87,.37,1.03,.16);g.closePath();g.fill();g.fillStyle='#bccdcc';g.beginPath();g.ellipse(-.25,-.3,.21,.08,-.13,0,Math.PI*2);g.fill();
+ g.fillStyle='#e5efea';g.beginPath();g.moveTo(1.03,.095);g.bezierCurveTo(.73,.1,.63,.29,.21,.26);g.bezierCurveTo(-.02,.23,-.13,.14,-.34,.13);g.quadraticCurveTo(-.24,.34,.04,.36);g.bezierCurveTo(.43,.45,.87,.37+.055*bite.swallow,1.03,.16);g.closePath();g.fill();g.fillStyle='#bccdcc';g.beginPath();g.ellipse(-.25,-.3,.21,.08,-.13,0,Math.PI*2);g.fill();
  g.fillStyle='#f0f6ec';g.beginPath();g.ellipse(.57,-.18,.19,.087,-.26,0,Math.PI*2);g.fill();g.fillStyle='#071722';g.beginPath();g.ellipse(.78,-.13,.032,.025,-.1,0,Math.PI*2);g.fill();g.fillStyle='#d6eff0';g.beginPath();g.arc(.79,-.14,.009,0,Math.PI*2);g.fill();
- g.fillStyle='#172e3c';g.strokeStyle='#73909a';g.beginPath();g.moveTo(.18,.15);g.bezierCurveTo(.18,.43,-.06,.76,-.32,.7);g.quadraticCurveTo(-.28,.41,-.12,.18);g.closePath();g.fill();g.stroke();g.strokeStyle='#071b27';g.lineWidth=.018;g.beginPath();g.moveTo(1.02,.07);g.quadraticCurveTo(.86,.14,.66,.11);g.stroke();g.strokeStyle='#b7d0d34d';g.lineWidth=.018;g.beginPath();g.moveTo(-.58,-.19);g.bezierCurveTo(-.28,-.4,.36,-.4,.74,-.26);g.stroke();g.restore();}
+ g.fillStyle='#172e3c';g.strokeStyle='#73909a';g.beginPath();g.moveTo(.18,.15);g.bezierCurveTo(.18,.43,-.06,.76,-.32,.7);g.quadraticCurveTo(-.28,.41,-.12,.18);g.closePath();g.fill();g.stroke();g.strokeStyle='#071b27';g.lineWidth=.018;g.beginPath();g.moveTo(1.02,.07);g.quadraticCurveTo(.86,.14,.66,.11);g.stroke();if(bite.open>.014)paintOrcaMouth(g,skin,bite.open);g.strokeStyle='#b7d0d34d';g.lineWidth=.018;g.beginPath();g.moveTo(-.58,-.19);g.bezierCurveTo(-.28,-.4,.36,-.4,.74,-.26);g.stroke();g.restore();}
 PLAYER_SPEC={n:'虎鲸',shape:'orca',ry:.46,c1:'#1e3543',c2:'#edf5e9',c3:'#10232f',pat:'orca',tail:'flukes'};
 bakePlayerSprites=function(R){var c=newCanvas(720,520),g=c.getContext('2d');g.translate(360,300);paintOrca(g,200,0);return {body:c,tail:newCanvas(2,2),bakeR:256,tailAmp:.12,tailX:-.9,tailLen:1};};
 var spritesBeforeOrca=bakeAllSprites;bakeAllSprites=function(){spritesBeforeOrca();SP.playerGlow=makeGlowSprite(90,'rgba(114,200,211,.2)');};
-var drawBeforeOrca=drawFishSprite;drawFishSprite=function(f,x,y,s,a,t,inflate,isPlayer,time){if(!isPlayer){drawBeforeOrca(f,x,y,s,a,t,inflate,isPlayer,time);return;}ctx.save();ctx.translate(x,y);ctx.rotate(a);if(fishMirrored(player,a))ctx.scale(1,-1);paintOrca(ctx,s,t);ctx.restore();};
+var drawBeforeOrca=drawFishSprite;drawFishSprite=function(f,x,y,s,a,t,inflate,isPlayer,time){if(!isPlayer){drawBeforeOrca(f,x,y,s,a,t,inflate,isPlayer,time);return;}ctx.save();ctx.translate(x,y);ctx.rotate(a);if(fishMirrored(player,a))ctx.scale(1,-1);paintOrca(ctx,s,t,player.biteAge,player.swimSprint);ctx.restore();};
 var WEB_ADDITIONS=[];
 function addWebFish(name,min,max,speed,ry,colors,kind,regions,aggr){var sp=oceanSpecies(name,min,max,speed,ry>.5?'tall':'slim',ry,colors,'none',regions,{webKind:kind,aggr:aggr||0,schooling:min<26});sp.bio=[0,0,0,0];WEB_ADDITIONS.push(sp);FISH_MEAL_PROFILES[name]=[min<20?.85:1.1,min<20?.95:1.15];regions.forEach(r=>REGIONS[r].indices.push(SPECIES.indexOf(sp)));return sp;}
 var anthiasSpec=addWebFish('金线花鮨',7,13,70,.5,['#df8a9f','#f6d3bc','#9d4e80'],'anthias',[0,2]);

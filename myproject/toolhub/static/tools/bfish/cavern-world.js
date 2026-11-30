@@ -71,6 +71,22 @@ async function bakeNaturalCavernRear(r){
    }else{
     im.data[i]=tone[0]*light+1;im.data[i+1]=tone[1]*light+6;im.data[i+2]=tone[2]*light+11;
    }
+   if(r.cavernRearTheme==='coral-bone'){
+    // Curved fossil ribs sit within the authored rear, never in the mouth or collision layer.
+    var rhythm=(wx-8920+Math.sin(wy*.0023)*124+Math.sin(wy*.009)*9)/273,
+        ribX=rhythm-Math.round(rhythm),
+        ribBand=(1-oceanEase(.027,.102,Math.abs(ribX)))*oceanEase(.03,.68,Math.sin(wy*.0037+Math.floor(rhythm+.5)*1.77)),
+        buried=(1-oceanEase(.035,.16,Math.abs(ribX+.07)))*.61,
+        west=oceanEase(8350,8900,wx)*(1-oceanEase(10500,11300,wx))*lip,
+        grain=.76+Math.sin(wx*.053+wy*.079)*.24,
+        fossil=ribBand*west*grain,shade=buried*west*(1-ribBand);
+    im.data[i]+=fossil*34-shade*12;im.data[i+1]+=fossil*24-shade*10;im.data[i+2]+=fossil*22-shade*7;
+   }else if(r.cavernRearTheme==='kelp-basalt'){
+    var bend=wx+Math.sin(wy*.0028)*101+Math.sin(wy*.013)*11,
+        foliation=(1-oceanEase(.07,.28,Math.abs(Math.sin(bend*.0122+Math.sin(wy*.004)*.29))))*lip,
+        algae=foliation*oceanEase(.26,.95,Math.sin(wy*.0103+wx*.0039));
+    im.data[i]+=foliation*4;im.data[i+1]+=foliation*8+algae*15;im.data[i+2]+=foliation*9+algae*13;
+   }
    im.data[i+3]=Math.round(255*alpha*(r.ice?.96:1));valid=true;
   }
  }
@@ -86,97 +102,6 @@ var terrainBeforeCaverns=RK_init;RK_init=function(){var oldDen=DEN_DEFS.findInde
 function isInsideIceCave(x,y){for(var i=0;i<RK_list.length;i++){var r=RK_list[i];if(!r.ice||r.iceberg||r.name==='冰冠主冰盖'||x<r.wx0-30||x>r.wx1+30||y<r.wy0-30||y>r.wy1+30)continue;var base=Object.assign({},r,{caves:[]});if(rkField(base,x-r.ax,y-r.ay)<40)return true;}return false;}
 // Authored architecture registers its own interior artwork in ruins-art.js.
 function decorateCavernRear(r,l,t,right,bottom){}
-// World-space scenic lighting. Sample the existing cave shape once per terrain rebuild.
-var CAVE_LIGHT_ANCHORS={
- '西部大陆岬角':[[1910,2400]]
-};
-var CAVE_LIGHT_CACHE=new WeakMap(),CAVE_BEAM_TEXTURE=null;
-function caveBeamTexture(){
- if(CAVE_BEAM_TEXTURE)return CAVE_BEAM_TEXTURE;
- var c=newCanvas(256,256),g=c.getContext('2d'),im=g.createImageData(256,256);
- for(var y=0;y<256;y++){
-  var v=y/255,center=90+38*v,half=17+95*v,attenuation=.43*Math.pow(1-v,.65)+.045;
-  for(var x=0;x<256;x++){
-   var d=Math.abs((x-center)/half),a=clamp((1-d)/.72,0,1),i=(y*256+x)*4;
-   im.data[i]=170;im.data[i+1]=229;im.data[i+2]=236;
-   im.data[i+3]=Math.round(255*attenuation*a*a*(3-2*a));
-  }
- }
- g.putImageData(im,0,0);
- CAVE_BEAM_TEXTURE=c;
- return c;
-}
-function caveLightBoundary(r,x,y,dir){
- var open=y;
- for(var span=12;span<=780;span+=12){
-  var probe=y+span*dir;
-  if(rkField(r,x-r.ax,probe-r.ay)<=0){
-   for(var i=0;i<6;i++){
-    var mid=(open+probe)*.5;
-    if(rkField(r,x-r.ax,mid-r.ay)>0)open=mid;else probe=mid;
-   }
-   return open;
-  }
-  open=probe;
- }
- return null;
-}
-function caveLightsFor(r){
- if(CAVE_LIGHT_CACHE.has(r))return CAVE_LIGHT_CACHE.get(r);
- var lights=[];
- for(var p of CAVE_LIGHT_ANCHORS[r.name]||[]){
-  var x=p[0],y=p[1],topX=x-38;
-  if(rkField(r,x-r.ax,y-r.ay)<30||rkField(r,topX-r.ax,y-r.ay)<30)continue;
-  var top=caveLightBoundary(r,topX,y,-1),floor=caveLightBoundary(r,x,y,1);
-  var left=caveLightBoundary(r,x-62,y,1),right=caveLightBoundary(r,x+62,y,1);
-  if(top===null||floor===null||left===null||right===null||floor-top<180||
-     Math.abs(left-floor)>65||Math.abs(right-floor)>65)continue;
-  lights.push({x:x,topX:topX,top:top,floor:floor,slope:(right-left)/124});
- }
- CAVE_LIGHT_CACHE.set(r,lights);
- return lights;
-}
-function drawCaveLights(r,l,t,right,bottom){
- if(!Object.prototype.hasOwnProperty.call(CAVE_LIGHT_ANCHORS,r.name))return;
- for(var s of caveLightsFor(r)){
-  if(s.x+140<l||s.x-160>right||s.top>bottom||s.floor+30<t)continue;
-  var height=s.floor-s.top,bed=s.floor-13;
-  ctx.save();
-  ctx.drawImage(caveBeamTexture(),s.x-128,s.top-10,256,height+24);
-  ctx.translate(s.x,bed);
-  ctx.rotate(Math.atan(s.slope));
-  ctx.scale(1,.19);
-  var sand=ctx.createRadialGradient(0,0,0,0,0,108);
-  sand.addColorStop(0,'rgba(213,206,158,.65)');
-  sand.addColorStop(.45,'rgba(176,174,135,.40)');
-  sand.addColorStop(1,'rgba(159,176,144,0)');
-  ctx.fillStyle=sand;
-  ctx.fillRect(-108,-108,216,216);
-  var u=(player.y-s.top)/height;
-  if((gameState==='playing'||gameState==='paused')&&player.alive&&u>0&&u<1){
-   var beamX=s.topX+(s.x-s.topX)*u;
-   var halfW=15+79*u,edge=1-Math.abs(player.x-beamX)/halfW;
-   if(edge>0){
-    var offset=(player.x-beamX)/halfW*70;
-    var size=clamp(player.size*.86+12,18,40);
-    ctx.translate(offset,-19);
-    if(fishMirrored(player,player.angle))ctx.scale(-1,1);
-    ctx.globalAlpha=.68*Math.min(1,edge*3)*(.45+.55*u);
-    ctx.fillStyle='#0c222d';
-    ctx.beginPath();
-    ctx.moveTo(-size*.45,0);
-    ctx.lineTo(-size*.95,-size*.49);
-    ctx.lineTo(-size*.88,size*.43);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(0,0,size*.59,size*.36,0,0,Math.PI*2);
-    ctx.fill();
-   }
-  }
-  ctx.restore();
- }
-}
 // Negative space in a rock field may be an open inlet, not a room. Never
 // fill its bounding hull or a through-route just because it has carve data.
 function drawCavernRearWalls(){
@@ -184,7 +109,6 @@ function drawCavernRearWalls(){
  ctx.save();drawNaturalCavernRears(l,t,right,b);drawShaftRears(l,t,right,b);
  for(var r of RK_list){
   if(r.wx1<l||r.wx0>right||r.wy1<t||r.wy0>b)continue;
-  drawCaveLights(r,l,t,right,b);
   var rooms=r===LOST_REALMS.temple?LOST_REALMS.rooms.slice(0,6):r===LOST_REALMS.mine?LOST_REALMS.mineRooms.slice(0,3):null;
   if(!rooms)continue;
   var visible=rooms.filter(q=>q[0]+q[2]>l&&q[0]-q[2]<right&&q[1]+q[3]>t&&q[1]-q[3]<b);

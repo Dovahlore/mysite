@@ -30,5 +30,13 @@ function geologyFaceLight(r,wx,wy,lightD){
  var fine=Math.sin(dip*2.76+Math.sin(wx*.009)*.7);
  var lens=Math.max(0,(fine-.62)*2.6)*Math.max(0,Math.sin(wx*.005+wy*.002));
  if(r.mine)return .73+.066*bed+.055*lens+.027*grain+.045*exposure;
+ if(r.glow&&wx>11000&&wx<18700&&wy>12650&&wy<17800){
+  // Cooling cracks in the caldera run through stacked basalt flow bands;
+  // anchored in world space so neither tiles nor outer shells show a join.
+  var ash=wy*.020+Math.sin(wx*.0041)*1.15+wx*.0019,
+      pillar=wx*.031+wy*.0018+Math.sin(wy*.012)*.35,
+      joint=Math.max(0,.36-Math.abs(Math.sin(pillar))),rib=Math.sin(pillar)*.027;
+  return .725+.16*exposure+.043*Math.sin(ash)+.035*lens+.03*grain+rib-.22*joint;
+ }
  return .73+.18*exposure+.043*bed+.025*fine+.052*lens+.022*grain;
 }

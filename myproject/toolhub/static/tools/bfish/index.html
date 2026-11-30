@@ -78,7 +78,7 @@ var W = 0, H = 0, DPR = 1;
 var QDPR = [1.5, 2, 2.5];               // 低/中/高 画质对应 DPR 上限
 var qLevel = (window.devicePixelRatio || 1) > 1.5 ? 2 : 1;
 var qTimer = 0, frameEMA = 0.016;
-var QBUB = [14, 26, 42], QPART = [90, 170, 260], QRAY = [0, 2, 4];
+var QBUB = [14, 26, 42], QPART = [90, 170, 260];
 
 function cameraViewportScale(w,h){
   w=w===undefined?W:w;h=h===undefined?H:h;
@@ -707,19 +707,6 @@ function bakeAllSprites(){
   vgr.addColorStop(0, "rgba(0,8,18,0)"); vgr.addColorStop(1, "rgba(0,8,18,0.42)");
   vgg.fillStyle = vgr; vgg.fillRect(0, 0, 320, 320);
   SP.vignette = vg;
-}
-
-// 光柱精灵
-function makeRaySprite(w, h){
-  var c = newCanvas(w, h), g = c.getContext("2d");
-  var gr = g.createLinearGradient(0, 0, 0, h);
-  gr.addColorStop(0, "rgba(170,230,255,0.55)"); gr.addColorStop(1, "rgba(170,230,255,0)");
-  g.fillStyle = gr;
-  g.beginPath();
-  g.moveTo(w * 0.3, 0); g.lineTo(w * 0.7, 0);
-  g.lineTo(w, h); g.lineTo(0, h);
-  g.closePath(); g.fill();
-  return c;
 }
 
 // ==================== 背景烘焙 ====================
@@ -1499,6 +1486,8 @@ function bakeCliff(left){
 async function bakeBackgrounds(){await bootYield();
   bakeFloor();
   RK_init();
+  // Opt-in developer audit; no search overhead or geometry changes in normal play.
+  if (mapPreview && new URLSearchParams(location.search).get('terrainAudit') === '1') await removePortalChips(RK_list);
   var i;
   var tops = [[143, 220, 216], [102, 194, 214], [14, 51, 80], [74, 167, 201]];
   var bots = [[13, 74, 102], [18, 63, 94], [3, 13, 28], [11, 52, 87]];
@@ -2329,6 +2318,7 @@ function playerEatFish(f){
   var hg = fishSatiety(f, player.size);
   player.hunger = Math.min(CONF.HUNGER_MAX, player.hunger + hg);
   player.gulp = 0.22;
+  player.biteAge = 0; // a confirmed fish catch (not an attempted bite or an item pickup)
   addPopup(f.x, f.y, "+" + Math.round(gain), "#a5ffb0");
   emitParticles(f.x, f.y, 9, f.spec ? tierOf(f.spec) === 3 ? 4 : 1 : 1);
   emitRipple(f.x, f.y, f.size * 2.2);
@@ -2603,6 +2593,7 @@ function update(dt){
   if (keys.KeyW || keys.ArrowUp) kdy -= 1;
   if (keys.KeyS || keys.ArrowDown) kdy += 1;
   var sprint = advanceSprint(dt, !!(sprintPointer || (window.MOBILE_INPUT && MOBILE_INPUT.dash) || keys.ShiftLeft || keys.ShiftRight));
+  player.swimSprint = lerp(player.swimSprint || 0, sprint && !player.surfaceFlight ? 1 : 0, 1 - Math.exp(-dt * 15));
   var useKeys = (kdx !== 0 || kdy !== 0);
 
   motionScale = clamp(Math.pow(1 / gameplayZoomReference(), 0.7), 1, 1.8);
@@ -2674,6 +2665,7 @@ function update(dt){
   if (player.invulnTimer > 0) player.invulnTimer -= dt;
   if (player.slowTimer > 0) player.slowTimer -= dt;
   if (player.gulp > 0) player.gulp -= dt * 1.6;
+  player.biteAge = Math.min(.34, (player.biteAge ?? .34) + dt);
   if (player.shieldFlash > 0) player.shieldFlash -= dt;
   if (player.hurtFlash > 0) player.hurtFlash -= dt;
   var bk;
@@ -2927,7 +2919,6 @@ function updateFoods(dt){
 function banner(t){ bannerText = t; bannerTimer = 2.6; }
 
 // ==================== 渲染 ====================
-var raySprites = null;
 function render(time){
   var i;
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
@@ -2979,24 +2970,6 @@ function render(time){
   // 世界边缘: 左右岩石峭壁(含向内暗化过渡, 取代空气墙边框)
   if (vL < 460 && SP.cliffL) ctx.drawImage(SP.cliffL, 0, 0, 460, CONF.WORLD_H);
   if (vR > CONF.WORLD_W - 460 && SP.cliffR) ctx.drawImage(SP.cliffR, CONF.WORLD_W - 460, 0, 460, CONF.WORLD_H);
-
-  // Light shafts remain underwater, including at a local cave waterline.
-  ctx.save();if(window.clipToCaveWater)clipToCaveWater(ctx);
-  if (QRAY[qLevel] > 0 && vT < 1000){
-    if (!raySprites) raySprites = [makeRaySprite(150, 620), makeRaySprite(220, 760)];
-    ctx.globalCompositeOperation = "lighter";
-    for (i = 0; i < QRAY[qLevel]; i++){
-      var rx = cam.x + (i === 0 ? -620 : 520) + Math.sin(time * 0.25 + i * 2.1) * 60;
-      if (rx < vL - 300 || rx > vR + 300) continue;
-      ctx.globalAlpha = 0.35 + 0.25 * Math.sin(time * 0.4 + i * 1.7);
-      var rs = raySprites[i % 2];
-      ctx.drawImage(rs, rx - rs.width / 2, 0);
-    }
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "source-over";
-  }
-
-  ctx.restore();
 
   // 洞穴(画在装饰与鱼后面)
   for (i = 0; i < WORLD_CAVES.length; i++){
@@ -3059,11 +3032,16 @@ function render(time){
   ctx.globalAlpha = 1;
   for (i = 0; i < VKELP.length; i++){
     var vk = VKELP[i];
-    if (vk.x < vL - 120 || vk.x > vR + 120 || vk.y < vT - 900 || vk.y > vB + 120) continue;
+    // The root can be far below the camera while the green canopy is still on-screen.
+    var kelpW = 70 * vk.s, kelpH = 840 * vk.s;
+    // Upright root shear can add at most .8 sprite widths to vertical coverage.
+    var shearPad = kelpW * .8, halfKelp = kelpW * .5;
+    if (vk.x + halfKelp < vL || vk.x - halfKelp > vR ||
+        vk.y + shearPad < vT || vk.y - kelpH - shearPad > vB) continue;
     ctx.save();
     ctx.translate(vk.x, vk.y);applyRootTransform(vk);
     // Upright kelp: roots follow the slope, stems stay vertical.
-    ctx.drawImage(SP.giantKelp, -35 * vk.s, -840 * vk.s, 70 * vk.s, 840 * vk.s);
+    ctx.drawImage(SP.giantKelp, -halfKelp, -kelpH, kelpW, kelpH);
     ctx.restore();
   }
   for (i = 0; i < SPIRES.length; i++){
@@ -3645,7 +3623,7 @@ function resetGame(){
   ensurePlayerSprite();
   player.angle = 0; player.spriteLeft = null; player.tailPhase = 0;
   player.hunger = CONF.HUNGER_MAX; player.hungerShow = CONF.HUNGER_MAX;
-  player.gulp = 0; player.alive = true;
+  player.gulp = 0; player.biteAge = .34; player.swimSprint = 0; player.alive = true;
   player.spawnProt = 3; player.invulnTimer = 0; player.shieldFlash = 0;
   player.starving = false; player.starveAcc = 0; player.shrinkAcc = 0;
   player.slowTimer = 0; player.hurtFlash = 0;
@@ -3663,51 +3641,57 @@ function resetGame(){
 }
 
 </script>
-<script src="expedition.js?v=6.40"></script>
-<script src="ocean-world.js?v=6.40"></script>
-<script src="ocean-biomes.js?v=6.40"></script>
-<script src="wildlife.js?v=6.40"></script>
-<script src="reef-polish.js?v=6.40"></script>
-<script src="geology-color.js?v=6.40"></script>
-<script src="streaming.js?v=6.40"></script>
-<script src="mobile-controls.js?v=6.40"></script>
-<script src="field-guide.js?v=6.40"></script>
-<script src="ocean-life.js?v=6.40"></script>
-<script src="treasure-art.js?v=6.40"></script>
-<script src="prey-markers.js?v=6.40"></script>
-<script src="living-ocean.js?v=6.40"></script>
-<script src="ocean-refinement.js?v=6.40"></script>
-<script src="decor-art.js?v=6.40"></script>
-<script src="world-details.js?v=6.40"></script>
-<script src="variety-art.js?v=6.40"></script>
-<script src="habitat-scenery.js?v=6.40"></script>
-<script src="seabed-life.js?v=6.40"></script>
-<script src="ocean-backdrops.js?v=6.40"></script>
-<script src="ocean-foreground.js?v=6.40"></script>
-<script src="cavern-paint.js?v=6.40"></script>
-<script src="cavern-world.js?v=6.40"></script>
-<script src="surface-attachments.js?v=6.40"></script>
-<script src="cave-air.js?v=6.40"></script>
-<script src="coral-expansion.js?v=6.40"></script>
-<script src="surface-wildlife.js?v=6.40"></script>
-<script src="stable-a-landscape.js?v=6.40"></script>
-<script src="benthic-contact.js?v=6.40"></script>
-<script src="orca-ecology.js?v=6.40"></script>
-<script src="shoal-life.js?v=6.40"></script>
-<script src="depth-bottom-life.js?v=6.40"></script>
-<script src="abyss-world.js?v=6.40"></script>
-<script src="abyss-gardens.js?v=6.40"></script>
-<script src="abyss-life.js?v=6.40"></script>
-<script src="lost-realms.js?v=6.40"></script>
-<script src="ruins-art.js?v=6.40"></script>
-<script src="ocean-atmosphere.js?v=6.40"></script>
-<script src="abyss-diversity.js?v=6.40"></script>
-<script src="supply-art.js?v=6.40"></script>
-<script src="layer-flora.js?v=6.40"></script>
-<script src="main-route-linkage.js?v=6.40"></script>
-<script src="terrain-joins.js?v=6.40"></script>
-<script src="optional-den-trails.js?v=6.40"></script>
-<script src="deep-fluorite.js?v=6.40"></script>
+<script src="expedition.js?v=6.41"></script>
+<script src="ocean-world.js?v=6.41"></script>
+<script src="ocean-biomes.js?v=6.41"></script>
+<script src="wildlife.js?v=6.41"></script>
+<script src="reef-polish.js?v=6.41"></script>
+<script src="geology-color.js?v=6.41"></script>
+<script src="streaming.js?v=6.41"></script>
+<script src="mobile-controls.js?v=6.41"></script>
+<script src="field-guide.js?v=6.41"></script>
+<script src="ocean-life.js?v=6.41"></script>
+<script src="treasure-art.js?v=6.41"></script>
+<script src="prey-markers.js?v=6.41"></script>
+<script src="living-ocean.js?v=6.41"></script>
+<script src="ocean-refinement.js?v=6.41"></script>
+<script src="decor-art.js?v=6.41"></script>
+<script src="world-details.js?v=6.41"></script>
+<script src="variety-art.js?v=6.41"></script>
+<script src="habitat-scenery.js?v=6.41"></script>
+<script src="seabed-life.js?v=6.41"></script>
+<script src="ocean-backdrops.js?v=6.41"></script>
+<script src="ocean-foreground.js?v=6.41"></script>
+<script src="cavern-paint.js?v=6.41"></script>
+<script src="cavern-world.js?v=6.41"></script>
+<script src="surface-attachments.js?v=6.41"></script>
+<script src="cave-air.js?v=6.41"></script>
+<script src="coral-expansion.js?v=6.41"></script>
+<script src="surface-wildlife.js?v=6.41"></script>
+<script src="stable-a-landscape.js?v=6.41"></script>
+<script src="benthic-contact.js?v=6.41"></script>
+<script src="orca-ecology.js?v=6.41"></script>
+<script src="shoal-life.js?v=6.41"></script>
+<script src="depth-bottom-life.js?v=6.41"></script>
+<script src="abyss-world.js?v=6.41"></script>
+<script src="abyss-gardens.js?v=6.41"></script>
+<script src="abyss-life.js?v=6.41"></script>
+<script src="lost-realms.js?v=6.41"></script>
+<script src="ruins-art.js?v=6.41"></script>
+<script src="ocean-atmosphere.js?v=6.41"></script>
+<script src="abyss-diversity.js?v=6.41"></script>
+<script src="supply-art.js?v=6.41"></script>
+<script src="layer-flora.js?v=6.41"></script>
+<script src="main-route-linkage.js?v=6.41"></script>
+<script src="rock-gallery.js?v=6.41"></script>
+<script src="terrain-joins.js?v=6.41"></script>
+<script src="optional-den-trails.js?v=6.41"></script>
+<script src="cave-mouth-light.js?v=6.41"></script>
+<script src="ocean-relics.js?v=6.41"></script>
+<script src="seabed-salvage.js?v=6.41"></script>
+<script src="deep-fluorite.js?v=6.41"></script>
+<script src="caldera-world.js?v=6.41"></script>
+<script src="portal-fragments.js?v=6.41"></script>
 <script>
 // 链接限定的地图预览，普通游戏保持原有规则。
 var mapPreview = new URLSearchParams(location.search).get('preview') === 'map';
@@ -3740,7 +3724,7 @@ if (mapPreview){
   depthPicker.style.cssText='display:flex;flex-wrap:wrap;gap:4px;padding-top:5px';
   var previewScenes=[[6000,1900],[17300,5500],[16000,8900],[10000,15000],[15000,21000],[2200,5100,'矿井'],
     [23500,14500,'神庙'],[14700,13000,'火山'],[25350,2320,'冰洞',65],[12100,10800,'鲸骨迷宫',100],
-    [5920,7610,'砗磲秘境',80],
+    [5920,7610,'砗磲秘境',80],[5820,6420,'海藻石窟',90],[9830,5270,'珊瑚骨洞',90],[9585,5348,'潜水员遗骸',72],[24565,14532,'亚特兰蒂斯遗迹',95],
     [function(){var l=FLUORITE_LIGHTS.filter(p=>p.kind==='deep').reduce((a,b)=>!a||b.y>a.y?b:a,null);return l?[l.x,l.y-200,'深海萤石',125]:null;},0,'深海萤石'],
     [function(){var p=typeof SHALLOW_WRECK!=='undefined'&&SHALLOW_WRECK.preview;return p?[p.x,p.y,'沉船',p.size||90]:null;},0,'沉船']];
   previewScenes.forEach(function(point,i){

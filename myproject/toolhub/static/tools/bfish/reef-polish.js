@@ -66,6 +66,7 @@ function drawDepthVisibility(time){
  light(player.x,player.y,Math.max(290,player.size*2.8),.93);
  for(var i=0;i<fishes.length;i++){var f=fishes[i];if(f.dead)continue;if(f.spec.shape==='angler'){var l=anglerLamp(f);light(l.x,l.y,240+f.size*2,.98);}else if(f.spec.abyssKind==='angel')light(f.x,f.y,140,.72);else if(f.spec===glowCopepodSpec)light(f.x,f.y,70,.45);else if(f.spec===combJellySpec)light(f.x,f.y,90,.35);}
  if(window.RUIN_LIGHTS)RUIN_LIGHTS.forEach(p=>light(p.x,p.y,p.r,.55));
+ if(window.visitCalderaLight)visitCalderaLight(light);
  g.globalCompositeOperation='source-over';ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.drawImage(depthMask,0,0,W,H);ctx.restore();
 }
 // Species-specific anatomy: tapered caudal peduncle, swept pectoral fins and bill.

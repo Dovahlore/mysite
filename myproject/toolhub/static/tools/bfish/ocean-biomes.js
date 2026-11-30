@@ -434,7 +434,7 @@ drawOceanRelief=function(time){
   for(var i=0;i<9;i++){var x=19600+i*900;ctx.beginPath();ctx.moveTo(x,400);ctx.lineTo(x+500,2500);ctx.stroke();}
   ctx.fillStyle='#c7f0ff';for(i=0;i<32;i++){var x=left+((i*137+time*5)%Math.max(1,width)),y=top+((i*93+time*17)%Math.max(1,height));if(x<19500||y>6800)continue;ctx.globalAlpha=.12+i%3*.04;ctx.fillRect(x,y,2/cam.z,3/cam.z);}ctx.globalAlpha=1;
  }
- if(Math.abs(cam.x-VOLCANO.x)<4500&&cam.y>11000){
+ if(!window.drawCalderaRelief&&Math.abs(cam.x-VOLCANO.x)<4500&&cam.y>11000){
   var glow=ctx.createRadialGradient(VOLCANO.x,VOLCANO.y,60,VOLCANO.x,VOLCANO.y,1800);glow.addColorStop(0,'rgba(255,88,36,.17)');glow.addColorStop(1,'rgba(255,60,20,0)');ctx.fillStyle=glow;ctx.fillRect(VOLCANO.x-1800,VOLCANO.y-1800,3600,3600);
  }
  ctx.restore();
@@ -456,7 +456,7 @@ drawExpeditionWorld=function(time){
  OCEAN_CURRENTS.forEach(function(flow){drawCurrentArrows(flow,time);});
  JELLY_GATES.forEach(function(gate){if(Math.abs(gate.x-cam.x)>W/(2*cam.z)+550||Math.abs(gate.y-cam.y)>H/(2*cam.z)+850)return;var jellies=gateJellies(gate,survivalTime);jellies.forEach(function(j){ctx.globalAlpha=.8;paintJelly(ctx,j.x,j.y,j.r*.7,survivalTime,false);});ctx.globalAlpha=1;ctx.font='12px system-ui';ctx.fillStyle='#dfb9f4';ctx.textAlign='center';ctx.fillText(gate.name+' · 等待空隙',gate.x,gate.y-gate.span/2-80);});
  var phase=volcanoPhase();
- if(Math.abs(VOLCANO.x-cam.x)<W/(2*cam.z)+900&&Math.abs(VOLCANO.y-cam.y)<H/(2*cam.z)+1800){
+ if(!window.drawCalderaRelief&&Math.abs(VOLCANO.x-cam.x)<W/(2*cam.z)+900&&Math.abs(VOLCANO.y-cam.y)<H/(2*cam.z)+1800){
   ctx.fillStyle=phase.active?'rgba(255,109,39,.55)':phase.warning?'rgba(255,153,75,.3)':'rgba(230,88,36,.16)';
   ctx.beginPath();ctx.ellipse(VOLCANO.x,VOLCANO.y+230,190,70,0,0,Math.PI*2);ctx.fill();
   if(phase.active||phase.warning){
@@ -465,7 +465,7 @@ drawExpeditionWorld=function(time){
   ctx.textAlign='center';ctx.fillStyle='#ffbc8c';ctx.font='14px system-ui';ctx.fillText(phase.active?'火山喷发 · 避开热流':phase.warning?'火山蓄压 · 即将喷发':'火山间歇 · 可以通过',VOLCANO.x,VOLCANO.y-500);
  }
  // Lava seams are inside the one-way tube, leaving a cool central lane.
- if(cam.x>18500&&cam.y>11500){ctx.strokeStyle='rgba(255,116,60,.65)';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(20900,13520);ctx.bezierCurveTo(22400,13470,24100,13580,25500,13500);ctx.stroke();}
+ if(!window.drawCalderaRelief&&cam.x>18500&&cam.y>11500){ctx.strokeStyle='rgba(255,116,60,.65)';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(20900,13520);ctx.bezierCurveTo(22400,13470,24100,13580,25500,13500);ctx.stroke();}
  DEN_DEFS.forEach(function(d){
   if(!OCEAN.seen[d.id]||d.iceDen||d.vault||Math.abs(d.x-cam.x)>W/(2*cam.z)+400||Math.abs(d.y-cam.y)>H/(2*cam.z)+400)return;
   ctx.strokeStyle='#84b69c';ctx.lineWidth=2;
