@@ -535,7 +535,7 @@ RK_init=function(){
  terrainBeforeFeatures();
  // Break up the surface with an inhabited arch and a western coastal headland.
  var coast=shelf('西部大陆岬角',1250,2050,2600,2800,1,[87,116,103]);coast.terrainWave=[100,.6];
- carvePath(coast,[[2200,1600],[1900,2400],[2600,2850]],250);carveChamber(coast,1900,2400,430);
+ carvePath(coast,[[2200,1600],[1900,2400],[2600,2850]],250);carveChamber(coast,1900,2400,430);addCavernRearCuts(coast,coast.caves.length);
  var arch=extraRock('珊瑚穿礁岛',11000,1700,[-600,100,550,0,-100,680,650,100,500],1,[111,121,112]);carvePath(arch,FEATURE_PATHS[6].points,290);
  var forest=extraRock('海藻巨柱林',5800,6100,[-400,0,450,0,-400,550,430,100,450,50,500,750],1,[58,104,95]);carvePath(forest,FEATURE_PATHS[7].points,280);
  // A rectangular multi-room maze, with loops, dead ends and distinct entrances.
@@ -544,10 +544,10 @@ RK_init=function(){
  [[11700,4800],[12900,4800],[12900,5600],[14100,5600],[15300,5600],[15300,6400],[11700,6400],[14100,6400],[14100,4800],[15300,4800]].forEach(function(p,i){carveChamber(city,p[0],p[1],i%3===0?410:350);});
  carvePath(city,[[12900,6400],[12700,6650]],200);carveChamber(city,12700,6650,230);
  carvePath(city,[[12900,5600],[13500,5200]],190);carveChamber(city,13500,5200,260);
- carvePath(city,[[12900,5600],[12500,5400]],280);carveChamber(city,12500,5400,340);
+ carvePath(city,[[12900,5600],[12500,5400]],280);carveChamber(city,12500,5400,340);addCavernRearCuts(city,city.caves.length);
  var ice=shelf('冰下多层洞窟',24300,5480,4300,2450,3,[147,190,213]);ice.ice=true;ice.feature=true;
  carvePath(ice,FEATURE_PATHS[2].points,300);carvePath(ice,FEATURE_PATHS[3].points,280);carvePath(ice,FEATURE_PATHS[4].points,360);
- [[22900,4800],[24000,5400],[25000,4800],[23000,6100],[25200,6100]].forEach(function(p){carveChamber(ice,p[0],p[1],370);});carvePath(ice,[[24000,5400],[24200,6000]],210);carveChamber(ice,24200,6000,320);
+ [[22900,4800],[24000,5400],[25000,4800],[23000,6100],[25200,6100]].forEach(function(p){carveChamber(ice,p[0],p[1],370);});carvePath(ice,[[24000,5400],[24200,6000]],210);carveChamber(ice,24200,6000,320);addCavernRearCuts(ice,ice.caves.length);
  [[3400,9700],[6700,9550],[14500,9500]].forEach(function(p,i){
   var bridge=extraRock('鲸骨断桥礁',p[0],p[1],[-430,150,440,0,-230,480,430,160,430,0,500,600],2,[48,70,91]);
   carvePath(bridge,[[p[0]-1100,p[1]+120],[p[0],p[1]-50],[p[0]+1100,p[1]+100]],270);
@@ -615,7 +615,7 @@ var SHALLOW_WRECK={x:8750,y:0,ground:0,name:'潮汐号沉船',rock:null};
 function shallowGround(x){
  var best=null;
  RK_list.forEach(function(r){
-  if(x<r.wx0+10||x>r.wx1-10||r.wy0>3900)return;
+  if(r.ship||x<r.wx0+10||x>r.wx1-10||r.wy0>3900)return;
   var top=Math.max(650,r.wy0),bottom=Math.min(3850,r.wy1),previous=rkField(r,x-r.ax,top-r.ay);
   for(var y=top+24;y<bottom;y+=24){var d=rkField(r,x-r.ax,y-r.ay);
    if(previous>=0&&d<0){var lo=y-24,hi=y;for(var i=0;i<10;i++){var mid=(lo+hi)/2;if(rkField(r,x-r.ax,mid-r.ay)<0)hi=mid;else lo=mid;}if(best===null||hi<best)best=hi;break;}
@@ -627,20 +627,36 @@ var terrainBeforeShallowScenery=RK_init;
 RK_init=function(){
  terrainBeforeShallowScenery();
  // Clear a natural berth instead of placing the hull through an existing coral rock.
- RK_list=RK_list.filter(function(r){return r.name!=='浅海珊瑚礁'||Math.abs(r.ax-SHALLOW_WRECK.x)>1100;});
- var ground=Infinity;for(var x=SHALLOW_WRECK.x-680;x<=SHALLOW_WRECK.x+680;x+=80){var y=shallowGround(x);if(y!==null)ground=Math.min(ground,y);}
- SHALLOW_WRECK.ground=ground-4;SHALLOW_WRECK.y=ground-184;
- var r={name:'潮汐号沉船船体',ax:SHALLOW_WRECK.x,ay:SHALLOW_WRECK.y,blobs:[],boxes:[0,0,730,180,85],caves:[],k:30,z:1,tint:[119,86,62],hang:false,ship:true};
- carvePath(r,[[r.ax-1000,r.ay],[r.ax+1000,r.ay]],132);
- carveChamber(r,r.ax-200,r.ay,155);carveChamber(r,r.ax+230,r.ay,155);
- carvePath(r,[[r.ax-220,r.ay-430],[r.ax-220,r.ay]],95);
- rkBake(r);RK_list.push(r);SHALLOW_WRECK.rock=r;
+ var ship=SHALLOW_WRECK;
+ RK_list=RK_list.filter(function(r){return r.name!=='浅海珊瑚礁'||Math.abs(r.ax-ship.x)>1580;});
+ var ground=Infinity;
+ for(var x=ship.x-1330;x<=ship.x+1330;x+=70){var y=shallowGround(x);if(y!==null)ground=Math.min(ground,y);}
+ if(!Number.isFinite(ground))ground=Math.min(3900,floorAt(ship.x));
+ ship.ground=ground-4;ship.y=ground-270;
+ // Rounded overlapping timbers form a deep keel and rounded stern. All openings below cut the same collision hull.
+ var r={name:'潮汐号沉船船体',ax:ship.x,ay:ship.y,blobs:[],boxes:[
+  -205,-97,1055,320,171,  -195,96,875,157,150,  -945,-352,280,100,42,  715,-295,220,115,56
+ ],caves:[],rectCuts:[
+  -421,-250,563,84,24,   563,-250,457,84,26,   // captain's quarters and upper gun deck
+  -615,25,421,114,30,    529,36,477,117,30,    // cargo hold and machinery room
+  -722,-102,99,213,20,   561,-90,103,232,26,   // internal ladders (shared by both decks)
+  -458,-403,104,157,27,  -1257,-255,350,86,20, // broken skylight / stern breach
+  1066,-138,248,212,18,  -36,26,323,75,22,     // missing bow / lower connecting way
+  86,-252,253,65,20,     977,-59,102,130,21
+ ],k:16,z:1,tint:[116,82,61],hang:false,ship:true};
+ // Jagged break: surviving forks open into the water instead of hiding an invisible end cap.
+ r.caves.push(895,-64,1300,-95,58, 873,-389,1320,-478,54, 910,169,1320,109,54);
+ rkBake(r);RK_list.push(r);ship.rock=r;ship.paint=null;
+ ship.rooms={captain:[-907,-252],gallery:[381,-252],cargo:[-571,25],engine:[791,36]};
+ ship.preview={x:r.ax+ship.rooms.cargo[0],y:r.ay+ship.rooms.cargo[1],size:90};
+ ship.routes=[
+  [[-1480,-260],[-905,-260],[-724,-251],[-724,25],[-570,25]],
+  [[-458,-560],[-458,-250],[112,-250],[555,-250],[555,35],[790,35],[1040,22],[1390,22]],
+  [[-570,25],[-100,25],[230,30],[550,35],[790,36]]
+ ];
  var cache=SUPPLY_CACHES.find(function(p){return p.id==='shallow-wreck';});
  if(!cache){cache={id:'shallow-wreck',name:'沉船船舱补给'};SUPPLY_CACHES.push(cache);}
- cache.x=r.ax+240;cache.y=r.ay;
- // Precompute short plank segments against the same solid hull used by collision.
- SHALLOW_WRECK.planks=[];
- for(y=-155;y<=155;y+=23){var open=null;for(x=-720;x<=740;x+=12){var solid=x<=720&&rkField(r,x,y)<-7;if(solid&&open===null)open=x;if(!solid&&open!==null){SHALLOW_WRECK.planks.push([open,y,x-12,y]);open=null;}}}
+ cache.x=r.ax+ship.rooms.engine[0];cache.y=r.ay+ship.rooms.engine[1];
 };
 function bakeBroadKelp(seed){
  var c=newCanvas(192,1536),g=c.getContext('2d'),bottom=1536;
@@ -658,12 +674,13 @@ function bakeBroadKelp(seed){
 }
 var backgroundBeforeShallowScenery=bakeBackgrounds;
 bakeBackgrounds=async function(){await backgroundBeforeShallowScenery();await bootYield();
- WORLD_DECORS=WORLD_DECORS.filter(function(d){return Math.abs(d.x-SHALLOW_WRECK.x)>900||Math.abs(d.y-SHALLOW_WRECK.y)>450;});
+ if(SHALLOW_WRECK.rock&&!SHALLOW_WRECK.paint)await bakeShallowWreck(SHALLOW_WRECK);
+ WORLD_DECORS=WORLD_DECORS.filter(function(d){return Math.abs(d.x-SHALLOW_WRECK.x)>1530||Math.abs(d.y-SHALLOW_WRECK.y)>760;});
  SHALLOW_SCENERY.sprites=[bakeBroadKelp(0),bakeBroadKelp(1),bakeBroadKelp(2)];SHALLOW_SCENERY.plants=[];SHALLOW_SCENERY.chunks.clear();
  var bands=[[3000,6200],[6800,7700],[9800,13500],[15000,17900]];
  bands.forEach(function(band,bi){
   for(var x=band[0],i=0;x<band[1];x+=105,i++){
-   if(Math.abs(x-SHALLOW_WRECK.x)<850)continue;
+   if(Math.abs(x-SHALLOW_WRECK.x)<1540)continue;
    var ground=shallowGround(x);if(ground===null)continue;
    var h=Math.min(820+(i*197+bi*263)%1450,ground-150),p={x:x,y:ground+6,h:h,w:h*(.11+(i%3)*.013),sprite:(i+bi)%3,phase:i*.7+bi,back:i%3===0};
    SHALLOW_SCENERY.plants.push(p);var key=Math.floor(x/1024);if(!SHALLOW_SCENERY.chunks.has(key))SHALLOW_SCENERY.chunks.set(key,[]);SHALLOW_SCENERY.chunks.get(key).push(p);
@@ -672,7 +689,7 @@ bakeBackgrounds=async function(){await backgroundBeforeShallowScenery();await bo
  );
  // Small foreground sea-grass fills the gaps without covering the swimming fish.
  for(var x=2800,i=0;x<18200;x+=135,i++){
-  if(Math.abs(x-SHALLOW_WRECK.x)<780)continue;var ground=shallowGround(x);if(ground===null)continue;
+  if(Math.abs(x-SHALLOW_WRECK.x)<1430)continue;var ground=shallowGround(x);if(ground===null)continue;
   WORLD_DECORS.push({x:x,y:ground+4,z:0,spr:i%DECOR[0].length,s:.45+(i%4)*.24,ph:i});
  }
 };
@@ -700,23 +717,66 @@ drawOceanRelief=function(time){
  }
  ctx.restore();
 };
+async function bakeShallowWreck(ship){
+ var r=ship.rock,c=newCanvas(1470,708),g=c.getContext('2d'),ox=-1480,oy=-1160;
+ g.scale(.5,.5);g.translate(-ox,-oy);
+ function path(points){g.beginPath();g.moveTo(points[0][0],points[0][1]);for(var j=1;j<points.length;j++)g.lineTo(points[j][0],points[j][1]);}
+ function beam(points,w,ink,shine){g.lineCap='round';g.lineJoin='round';path(points);g.lineWidth=w;g.strokeStyle=ink;g.stroke();if(shine){g.save();g.translate(0,-w*.24);path(points);g.lineWidth=Math.max(1.5,w*.12);g.strokeStyle=shine;g.stroke();g.restore();}}
+ var brass='#b59d65',edge='#9c8060',dark='#302f35',wood='#605143',pale='#c1a577';
+ // Silt shadow and a far wall give cross-sectional rooms depth without blocking entry.
+ g.save();g.translate(-60,226);g.scale(1,.19);var sh=g.createRadialGradient(0,0,10,0,0,1260);sh.addColorStop(0,'rgba(9,28,33,.54)');sh.addColorStop(1,'rgba(9,28,33,0)');g.fillStyle=sh;g.fillRect(-1260,-1260,2520,2520);g.restore();
+ var rear=g.createLinearGradient(0,-450,0,225);rear.addColorStop(0,'rgba(35,65,61,.67)');rear.addColorStop(.48,'rgba(16,43,48,.88)');rear.addColorStop(1,'rgba(28,37,34,.95)');g.fillStyle=rear;
+ g.beginPath();g.moveTo(-1156,-426);g.lineTo(-555,-396);g.lineTo(-500,-320);g.lineTo(-370,-316);g.lineTo(-337,-385);g.quadraticCurveTo(170,-333,680,-370);g.lineTo(890,-384);g.lineTo(864,-298);g.lineTo(945,-245);g.lineTo(900,-170);g.lineTo(1003,-103);g.lineTo(925,-74);g.lineTo(1000,5);g.lineTo(817,49);g.quadraticCurveTo(664,204,410,212);g.lineTo(-897,181);g.quadraticCurveTo(-1105,122,-1187,-96);g.lineTo(-1100,-178);g.lineTo(-1163,-230);g.lineTo(-1138,-296);g.lineTo(-1198,-335);g.closePath();g.fill();
+ g.save();g.clip();
+ for(var yy=-437;yy<226;yy+=22){beam([[-1310,yy],[1120,yy+39]],2,'rgba(7,26,30,.48)');beam([[-1310,yy+2],[1120,yy+41]],1,'rgba(180,162,108,.12)');}
+ for(var xx=-1100;xx<990;xx+=160){beam([[xx-24,-412],[xx,-176],[xx-38,61],[xx-128,195]],18,'rgba(12,35,40,.67)','rgba(138,124,87,.17)');}
+ for(var j=0;j<6;j++){var px=-963+j*279,py=j%2?-247:-270;g.strokeStyle='#76674a';g.lineWidth=7;g.beginPath();g.ellipse(px,py,36,27,-.025,0,Math.PI*2);g.stroke();var light=g.createRadialGradient(px,py,6,px,py,90);light.addColorStop(0,'rgba(116,201,180,.44)');light.addColorStop(1,'rgba(116,201,180,0)');g.fillStyle=light;g.fillRect(px-90,py-90,180,180);g.fillStyle='#537870';g.beginPath();g.ellipse(px,py,31,22,0,0,Math.PI*2);g.fill();beam([[px-29,py+2],[px+28,py+2]],4,'#384c4b');}
+ // Cargo, bronze ribs, engine and ladders are recessed dressing, not hidden blockers.
+ for(var j=0;j<7;j++){var x=-929+j*42,y=97-(j%3)*15;g.fillStyle=j%2?'#615746':'#475048';g.fillRect(x,y,42,49);g.strokeStyle='#283c3a';g.lineWidth=4;g.strokeRect(x,y,42,49);beam([[x+3,y+4],[x+38,y+43]],3,'#837350');}
+ for(var j=0;j<3;j++){g.fillStyle='#78664d';g.beginPath();g.ellipse(666+j*72,78,32,51,-.15,0,Math.PI*2);g.fill();g.strokeStyle='#273e3d';g.lineWidth=6;g.stroke();beam([[635+j*72,64],[693+j*72,61]],5,'#999168');}
+ beam([[657,-5],[665,-92],[743,-90],[743,13],[812,14]],18,'#655c43','#ad976a');
+ for(var lx of [-739,564]){beam([[lx-23,-243],[lx-23,99]],8,'#746443',edge);beam([[lx+23,-243],[lx+23,99]],8,'#746443',edge);for(var j=0;j<12;j++)beam([[lx-22,-227+j*28],[lx+22,-229+j*28]],5,'#7a6b52');}
+ g.restore();
+ // Broken masts and fishing rig form an unmistakable silhouette against open water.
+ beam([[-625,-345],[-647,-620],[-713,-1004],[-699,-984]],37,dark,edge);
+ beam([[393,-341],[411,-590],[438,-781],[426,-760]],26,dark,edge);
+ beam([[-877,-867],[-691,-897],[-390,-818]],20,wood,edge);
+ beam([[228,-628],[422,-651],[571,-607]],14,wood,edge);
+ for(var line of [[[-703,-981],[-902,-747],[-1132,-418]],[[-682,-920],[-515,-630],[-463,-457]],[[435,-750],[702,-525],[845,-382]],[[-865,-865],[-972,-652],[-1033,-423]],[[-402,-823],[-247,-571],[354,-371]]])beam(line,3,'rgba(80,88,72,.73)');
+ var sail=g.createLinearGradient(-802,-925,-520,-610);sail.addColorStop(0,'rgba(181,176,132,.72)');sail.addColorStop(1,'rgba(100,132,103,.48)');g.fillStyle=sail;
+ for(var p of [[[-856,-866],[-705,-887],[-735,-794],[-714,-738],[-775,-768],[-790,-733],[-825,-779]],[[-679,-880],[-444,-829],[-499,-771],[-471,-737],[-545,-746],[-524,-686],[-587,-743],[-639,-713]],[[-659,-762],[-623,-728],[-569,-719],[-599,-664],[-654,-693]]]){path(p);g.closePath();g.fill();g.strokeStyle='rgba(185,178,134,.34)';g.lineWidth=3;g.stroke();}
+ for(var i=0;i<7;i++){var f=-975+i*306;beam([[f,-396],[f+13,-463-i%3*22],[f+32,-475-i%3*22]],i%2?14:21,wood,edge);}
+ for(var f of [937,983,1042,1111]){beam([[f-125,-324+(f%3)*53],[f-44,-361+(f%3)*47],[f,-435+(f%5)*39]],20,wood,pale);}
+ // Foreground skin: this pixel mask uses the collision field itself; non-solids remain fully swimmable.
+ var skin=newCanvas(c.width,c.height),sg=skin.getContext('2d'),im=sg.createImageData(c.width,c.height),pix=im.data;
+ var deadline=performance.now()+12;
+ for(var yy=Math.max(0,Math.floor((r.oy-oy)/2));yy<Math.min(c.height,Math.ceil((r.oy+r.h-oy)/2));yy++){
+  if(performance.now()>deadline){await bootYield();deadline=performance.now()+12;}
+  var py=oy+yy*2+1;
+  for(var xx=Math.max(0,Math.floor((r.ox-ox)/2));xx<Math.min(c.width,Math.ceil((r.ox+r.w-ox)/2));xx++){
+   var px=ox+xx*2+1,dist=rkField(r,px,py);if(dist>=1)continue;
+   var seam=((py+.017*px+2400)%24),grain=Math.sin(px*.16+py*.15)+Math.sin(px*.043+Math.sin(py*.32)*2),rim=14*Math.exp(Math.min(0,dist)/12),base=grain*3+rim-(seam<2?17:0);
+   var band=py>152?-.22:py<-275?.12:0,patina=.5+.5*Math.sin(px*.011+py*.026),k=(yy*c.width+xx)*4;
+   pix[k]=104*(1+band)+base-8*patina;pix[k+1]=83*(1+band)+base+17*patina;pix[k+2]=63*(1+band)+base+13*patina;pix[k+3]=Math.min(255,125-dist*125);
+  }
+ }
+ sg.putImageData(im,0,0);sg.scale(.5,.5);sg.translate(-ox,-oy);sg.globalCompositeOperation='source-atop';
+ for(var yy of [-365,-166,142,176]){sg.strokeStyle=yy===176?'#5b746c':'#b4996d';sg.lineWidth=yy===176?15:5;sg.beginPath();sg.moveTo(-1280,yy-10);sg.quadraticCurveTo(0,yy+55,1140,yy-12);sg.stroke();}
+ for(var xx=-1210;xx<950;xx+=72){for(var yy=-403;yy<206;yy+=48){sg.fillStyle='#463c33';sg.beginPath();sg.ellipse(xx,yy,4,3,0,0,Math.PI*2);sg.fill();}}
+ g.drawImage(skin,ox,oy,c.width*2,c.height*2);
+ // Silted anchor and a line of individually rendered chain links at the stern.
+ for(var i=0;i<18;i++){g.strokeStyle=i%2?'#77827a':'#526e69';g.lineWidth=3;g.beginPath();g.ellipse(-1080-i*15,-82+i*16-i*i*.09,11,4,-.57+i*.012,0,Math.PI*2);g.stroke();}
+ g.save();g.translate(-1350,181);g.rotate(-.37);beam([[0,-51],[0,30]],8,'#73827a','#a4a88a');beam([[-29,-24],[29,-24]],6,'#73827a');beam([[-44,10],[-29,32],[0,38],[28,32],[44,9]],8,'#73827a');g.restore();
+ ship.paint={image:c,skin:skin,x:ox,y:oy,w:c.width*2,h:c.height*2};
+}
 function drawShallowWreck(time){
- var ship=SHALLOW_WRECK;
- if(Math.abs(ship.x-cam.x)>W/(2*cam.z)+1000||ship.y<cam.y-H/(2*cam.z)-150||ship.y-1000>cam.y+H/(2*cam.z)+150)return;
+ var ship=SHALLOW_WRECK,p=ship.paint;
+ if(!p||Math.abs(ship.x-cam.x)>W/(2*cam.z)+1530||ship.y<cam.y-H/(2*cam.z)-290||ship.y-1160>cam.y+H/(2*cam.z))return;
+ ctx.drawImage(p.image,ship.x+p.x,ship.y+p.y,p.w,p.h);
+ // Small motes in the broken skylight. These are world-space, not baked into the ship.
  ctx.save();ctx.translate(ship.x,ship.y);
- // Hull colour and open cabins come from the streamed collision mesh. Add wood detail.
- ctx.strokeStyle='rgba(47,32,28,.48)';ctx.lineWidth=3;
- SHALLOW_WRECK.planks.forEach(function(p){ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(p[2],p[3]);ctx.stroke();});
- ctx.strokeStyle='#775842';ctx.lineWidth=12;ctx.lineCap='round';
- ctx.beginPath();ctx.moveTo(-300,-155);ctx.lineTo(-345,-830);ctx.moveTo(320,-160);ctx.lineTo(350,-560);ctx.moveTo(-520,-190);ctx.lineTo(-370,-190);ctx.moveTo(-100,-190);ctx.lineTo(590,-190);ctx.stroke();
- ctx.strokeStyle='rgba(189,166,119,.55)';ctx.lineWidth=2;
- ctx.beginPath();ctx.moveTo(-345,-800);ctx.lineTo(-680,-155);ctx.moveTo(-345,-800);ctx.lineTo(480,-175);ctx.moveTo(350,-540);ctx.lineTo(650,-165);ctx.stroke();
- // Torn sail: broad fabric, holes and ragged edges establish the silhouette at a distance.
- ctx.fillStyle='rgba(168,164,133,.5)';ctx.beginPath();ctx.moveTo(-330,-760);ctx.quadraticCurveTo(-80,-600,95,-340);ctx.lineTo(15,-360);ctx.lineTo(30,-320);ctx.lineTo(-65,-340);ctx.lineTo(-90,-290);ctx.quadraticCurveTo(-210,-350,-310,-380);ctx.closePath();ctx.fill();
- ctx.strokeStyle='rgba(121,168,135,.7)';ctx.lineWidth=5;
- for(var i=0;i<7;i++){var x=-590+i*190;ctx.beginPath();ctx.moveTo(x,-170);ctx.quadraticCurveTo(x-12,-210,x+Math.sin(time*.7+i)*12,-245-i%2*30);ctx.stroke();}
- // Detached anchor and chain are visual clues, clear of the entry passages.
- ctx.strokeStyle='#657d7a';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(580,150);ctx.quadraticCurveTo(640,210,675,200);ctx.lineTo(675,245);ctx.moveTo(650,217);ctx.lineTo(700,217);ctx.moveTo(640,235);ctx.quadraticCurveTo(675,275,710,235);ctx.stroke();
+ var glow=ctx.createLinearGradient(-520,-552,-400,-60);glow.addColorStop(0,'rgba(181,230,178,.18)');glow.addColorStop(1,'rgba(132,212,178,0)');ctx.fillStyle=glow;ctx.beginPath();ctx.moveTo(-546,-548);ctx.lineTo(-414,-548);ctx.lineTo(-232,-110);ctx.lineTo(-474,-147);ctx.closePath();ctx.fill();
+ for(var i=0;i<17;i++){var y=-112-((time*13+i*61)%435),x=-493+Math.sin(i*2.7+time*.28)*(30+(y+550)*.21);ctx.fillStyle='rgba(204,227,164,'+(0.12+i%4*.06)+')';ctx.beginPath();ctx.arc(x,y,1+(i%4)*.6,0,Math.PI*2);ctx.fill();}
  ctx.restore();
 }
 var resetBeforeShallowScenery=resetGame;
@@ -725,7 +785,7 @@ var updateBeforeShallowScenery=update;
 update=function(dt){
  updateBeforeShallowScenery(dt);if(gameState!=='playing'||!player.alive)return;
  var d2=dist2(player.x,player.y,SHALLOW_WRECK.x,SHALLOW_WRECK.y-250);
- if(!SHALLOW_SCENERY.seen&&d2<1100*1100){SHALLOW_SCENERY.seen=true;banner('浅海地标 · 潮汐号沉船 · 从两端破口进入船舱');}
+ if(!SHALLOW_SCENERY.seen&&d2<1100*1100){SHALLOW_SCENERY.seen=true;banner('浅海地标 · 潮汐号沉船 · 由破碎船首、船尾或甲板裂口进入');}
  if(!SHALLOW_SCENERY.stocked&&d2<2100*2100){
   var count=0;for(var i=0;i<10;i++){
    var x=SHALLOW_WRECK.x+Math.sin(i*2.4)*530,y=SHALLOW_WRECK.y-420-(i%3)*75;
@@ -738,7 +798,7 @@ var expeditionBeforeShallowScenery=drawExpeditionWorld;
 drawExpeditionWorld=function(time){
  expeditionBeforeShallowScenery(time);
  if(Math.abs(SHALLOW_WRECK.x-cam.x)>W/(2*cam.z)+1100||Math.abs(SHALLOW_WRECK.y-cam.y)>H/(2*cam.z)+1000)return;
- ctx.save();ctx.textAlign='center';ctx.fillStyle='#dfd9b4';ctx.font='600 17px system-ui';ctx.fillText('潮汐号沉船 · 浅海探索点',SHALLOW_WRECK.x,SHALLOW_WRECK.y-920);ctx.font='12px system-ui';ctx.fillStyle='#afc9bc';ctx.fillText('两端破口可进出 · 船舱藏有一次性补给',SHALLOW_WRECK.x,SHALLOW_WRECK.y-890);ctx.restore();
+ ctx.save();ctx.textAlign='center';ctx.fillStyle='#dfd9b4';ctx.font='600 17px system-ui';ctx.fillText('潮汐号沉船 · 浅海探索点',SHALLOW_WRECK.x,SHALLOW_WRECK.y-920);ctx.font='12px system-ui';ctx.fillStyle='#afc9bc';ctx.fillText('双层船舱 · 船首、船尾与甲板裂口连通',SHALLOW_WRECK.x,SHALLOW_WRECK.y-890);ctx.restore();
 };
 var chartBeforeShallowScenery=drawChart;
 drawChart=function(){
@@ -756,5 +816,5 @@ fullSync=function(){
  var active=oceanRegion(player.x,player.y)===0;shallowHint.style.display=active?'block':'none';if(!active)return;
  var claimed=V6.supplies&&V6.supplies['shallow-wreck'],dx=SHALLOW_WRECK.x-player.x,dy=SHALLOW_WRECK.y-player.y;
  var arrow=Math.abs(dx)<700&&dy>150?'↓':dx>0?'→':'←';
- shallowHint.textContent=claimed?'潮汐号沉船 · 已探索':Math.abs(dx)<800&&Math.abs(dy)<850?'沉船探索 · 从两端破口进入船舱':'浅海地标 '+arrow+' 潮汐号 · '+Math.round(Math.hypot(dx,dy)/10)+'m';
+ shallowHint.textContent=claimed?'潮汐号沉船 · 已探索':Math.abs(dx)<800&&Math.abs(dy)<850?'沉船探索 · 由破碎船首、船尾或甲板裂口进入':'浅海地标 '+arrow+' 潮汐号 · '+Math.round(Math.hypot(dx,dy)/10)+'m';
 };

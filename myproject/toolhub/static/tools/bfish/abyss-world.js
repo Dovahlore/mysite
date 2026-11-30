@@ -15,6 +15,7 @@ RK_init=function(){
  ABYSS_WORLD.iceFoot=ice;RK_list.push(ice);
  var glacier=expansionRock('第三层冰光洞穴陆架',25200,9100,[0,0,1850,720,300],[-1450,-300,650,1350,150,730],true);
  icePaths.push({p:[[22400,8850],[23900,8750],[24800,9040],[25800,8840],[27400,9100]],r:330},{p:[[24500,8500],[24800,9040],[25100,9700],[25500,10400]],r:250});
+ addCavernRearPaths(ice,icePaths.slice(2,6));addCavernRearPaths(glacier,icePaths.slice(6));
  for(var n=0;n<4;n++)glacier.blobs.push(-1700+Math.sin(n*2)*130,-580+n*380,330+(n%2)*100);
  ABYSS_WORLD.iceShelf=glacier;RK_list.push(glacier);
  RK_list.forEach(function(r){if(r.ship||r.name==='冰冠主冰盖'||r.wx1<23000||r.wy0>10700)return;icePaths.forEach(p=>carvePath(r,p.p,p.r));});
@@ -32,11 +33,11 @@ RK_init=function(){
   {p:[[1300,16400],[1400,17700],[1200,18800]],r:280},
   {p:[[4200,10750],[5500,10000],[6800,9600]],r:230}
  ];
- ABYSS_WORLD.paths=routes;
+ ABYSS_WORLD.paths=routes;addCavernRearPaths(land,routes);
  // Cut every overlapping body as well, so exits never end at an invisible second wall.
  RK_list.forEach(function(r){if(r.ship||r.ice)return;routes.forEach(p=>{var xs=p.p.map(v=>v[0]),ys=p.p.map(v=>v[1]);if(r!==land&&(r.wx1<Math.min(...xs)-p.r||r.wx0>Math.max(...xs)+p.r||r.wy1<Math.min(...ys)-p.r||r.wy0>Math.max(...ys)+p.r))return;carvePath(r,p.p,p.r);});});
  // Offset galleries widen the halls, preserving pillars instead of round chambers.
- [[[2800,13000],[4500,13200],[5500,13700]],[[2600,15800],[4100,16200],[5300,15800]],[[3200,17400],[4700,17500],[5800,17300]]].forEach(p=>carvePath(land,p,700));
+ [[[2800,13000],[4500,13200],[5500,13700]],[[2600,15800],[4100,16200],[5300,15800]],[[3200,17400],[4700,17500],[5800,17300]]].forEach(p=>{carvePath(land,p,700);addCavernRearPaths(land,[{p:p,r:700}]);});
  var volcanicBase=expansionRock('火山深部玄武基座',23900,15800,[0,0,2200,950,500],[-1000,-350,1050,1150,-300,1000],false);volcanicBase.tint=[65,45,52];volcanicBase.glow=true;carvePath(volcanicBase,[[23200,14300],[23100,15300],[24200,15800],[26500,16500]],300);RK_list.push(volcanicBase);
  RK_list.forEach(function(r){r.surfaceCache=null;r.rearUnderlay=null;rkBake(r);});
  if(!WORLD_ROUTES.some(p=>p.name==='西侧远古洞穴'))WORLD_ROUTES.push({name:'西侧远古洞穴',points:routes[2].p,r:470});

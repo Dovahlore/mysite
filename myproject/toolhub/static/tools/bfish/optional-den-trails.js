@@ -2,7 +2,14 @@
    Coordinates are absolute; carve the same polyline from every intersecting solid
    after all layers have been assembled, never a straight entrance-to-room chord. */
 'use strict';
+var WHALE_GALLERIES=[
+ {p:[[10800,10840],[11080,10480],[11510,10540],[11810,10800],[12100,10800]],r:185},
+ {p:[[12100,11350],[12460,11720],[13020,11740],[13350,11575],[13800,11500]],r:195},
+ {p:[[13020,11740],[13100,11325],[12900,10800]],r:178}
+];
 var DEN_TRAILS={
+ pearl:{path:[[6280,6510],[6220,7150],[5580,7170],[5480,7520],[5920,7610],[6230,7540]],width:132,
+        spur:[[5480,7520],[5140,7450]],tint:'#c5b4e0',roomR:207,target:GIANT_CLAM},
  jade:{path:[[4000,2700],[4000,3470],[3450,3540],[3450,3880],[4160,3890],[4350,3700],[4700,3680]],width:105,
        spur:[[3450,3540],[2980,3540],[2830,3670]],tint:'#b0dbbe'},
  heart:{path:[[14700,3200],[14750,3550],[15550,3490],[16280,3600],[16220,3930],[15800,3790]],width:110,
@@ -16,13 +23,21 @@ var DEN_TRAILS={
 var denInitBeforeTrails=RK_init;
 RK_init=function(){
  denInitBeforeTrails();
+ var whale=RK_list.find(r=>r.name==='第三层：深渊顶板');
+ if(whale){
+  if(whale.chartCutLength==null)whale.chartCutLength=whale.caves.length;
+  WHALE_GALLERIES.forEach(g=>carvePath(whale,g.p,g.r));
+  if(typeof addCavernRearPaths==='function')addCavernRearPaths(whale,[{p:MAZE_ROUTE.points,r:MAZE_ROUTE.r}].concat(WHALE_GALLERIES));
+  whale.surfaceCache=null;whale.rearUnderlay=null;rkBake(whale);
+ }
  Object.keys(DEN_TRAILS).forEach(function(id){
-  var t=DEN_TRAILS[id],d=DEN_DEFS.find(v=>v.id===id);if(!d)return;
+  var t=DEN_TRAILS[id],d=t.target||DEN_DEFS.find(v=>v.id===id);if(!d)return;
   var roomR=t.roomR||(id==='ice-secret'?128:157);
   if(id==='vault-0'){
    var last=t.path[t.path.length-1];
    for(var h=0;h<4;h++){var v=DEN_DEFS.find(q=>q.id==='vault-'+h);v.x=last[0]+(h%2)*78;v.y=last[1]-Math.floor(h/2)*72;v.entry=t.path[0];}
   }
+  var room=t.target?t.path[t.path.length-1]:[d.x,d.y],x=room[0],y=room[1];
   d.entry=t.path[0];d.r=roomR;
   RK_list.forEach(function(r){
    if(r.ship)return;
@@ -35,10 +50,19 @@ RK_init=function(){
     }
    }
    cut(t.path,t.width);if(t.spur)cut(t.spur,t.width*.9);
-   if(d.x+roomR>=r.wx0&&d.x-roomR<=r.wx1&&d.y+roomR>=r.wy0&&d.y-roomR<=r.wy1)cut([[d.x,d.y],[d.x,d.y]],roomR);
+   if(x+roomR>=r.wx0&&x-roomR<=r.wx1&&y+roomR>=r.wy0&&y-roomR<=r.wy1)cut([room,room],roomR);
    if(changed){if(r.chartCutLength==null)r.chartCutLength=start;r.surfaceCache=null;r.rearUnderlay=null;rkBake(r);}
   });
-  RK_chambers.push({x:d.x,y:d.y,r:d.r});
+  if(!t.target){RK_chambers.push({x:d.x,y:d.y,r:d.r});return;}
+  var shelf=RK_list.find(r=>r.name==='第二层：蓝潮断层');
+  if(shelf){
+   // Place the shell against the lower chamber wall, not suspended midwater.
+   var floor=surfaceBands(shelf,x).find(v=>v>y+120&&v<y+roomR+40);
+   d.x=x;d.y=Number.isFinite(floor)?floor-100:y;d.artY=Number.isFinite(floor)?floor-74:y;
+   if(typeof addCavernRearPaths==='function')addCavernRearPaths(shelf,[
+    {p:t.path,r:t.width},{p:t.spur,r:t.width*.9},{p:[room],r:roomR}
+   ]);
+  }
  });
 };
 // A player near a chamber but on the other side of its ceiling hasn't found it.
@@ -58,8 +82,7 @@ var denClueVisibility=Object.create(null),drawBeforeDenTrails=drawExpeditionWorl
 drawExpeditionWorld=function(time){
  drawBeforeDenTrails(time);ctx.save();
  Object.keys(DEN_TRAILS).forEach(function(id){
-  if(OCEAN.seen[id])return;
-  var t=DEN_TRAILS[id],p=t.path;ctx.fillStyle=t.tint;
+  var t=DEN_TRAILS[id],p=t.path;if(t.target?t.target.claimed:OCEAN.seen[id])return;ctx.fillStyle=t.tint;
   for(var j=0;j<p.length-1;j++){
    var a=p[j],b=p[j+1],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
    if(dist2(player.x,player.y,a[0],a[1])>440*440)continue;
