@@ -8,12 +8,13 @@ function swordContactGeometry(f){
  var t=clamp(((x-ax)*(bx-ax)+(y-ay)*(by-ay))/((bx-ax)*(bx-ax)+(by-ay)*(by-ay)),0,1);
  return {hit:Math.hypot(x-ax-(bx-ax)*t,y-ay-(by-ay)*t)<player.size*.43+f.size*.055,x:x};
 }
+var SWORDFISH_BILL_DAMAGE=32;
 function handleSwordContact(f){
  if(!player.alive||gameState!=='playing')return false;
  var contact=swordContactGeometry(f);if(!contact.hit)return false;
  if(player.spawnProt<=0&&player.invulnTimer<=0){
   if(player.buffs.shield>0)consumeShield(f);
-  else{player.hunger=Math.max(0,player.hunger-24);player.invulnTimer=1.4;player.hurtFlash=.5;addPopup(player.x,player.y-35,'剑鱼尖刺 · 饱食 -24','#ffad98',true);}
+  else{player.hunger=Math.max(0,player.hunger-SWORDFISH_BILL_DAMAGE);player.invulnTimer=1.4;player.hurtFlash=.5;addPopup(player.x,player.y-35,'剑鱼尖刺 · 饱食 -'+SWORDFISH_BILL_DAMAGE,'#ffad98',true);}
  }
  var dx=player.x-f.x,dy=player.y-f.y,d=Math.hypot(dx,dy)||1;
  player.vx+=dx/d*140;player.vy+=dy/d*140;return true;

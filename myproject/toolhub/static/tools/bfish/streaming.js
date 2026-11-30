@@ -2,7 +2,7 @@
 'use strict';
 var STREAM_CHUNK=2048;
 var STREAM={worker:null,busy:null,disabled:false,job:0,resident:0,maxBytes:(navigator.deviceMemory&&navigator.deviceMemory<=2?32:window.innerWidth<700?64:96)*1024*1024,loaded:0,evicted:0,failed:0,fallback:null,frame:0,nextScan:0,scanCount:0,lastScan:null,entries:null};
-var streamWorkerURL=new URL('streaming-worker.js?v=6.38',document.currentScript.src).href;
+var streamWorkerURL=new URL('streaming-worker.js?v=6.39',document.currentScript.src).href;
 var originalRockBake=rkBake;
 function rockBounds(r){
  var x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
@@ -61,7 +61,7 @@ function buildTerrainTiles(){
  });
 }
 function streamEntryList(){if(!STREAM.entries)STREAM.entries=terrainTiles.concat(FSTRIP);return STREAM.entries;}
-function streamView(){var desired=player.size?clamp(50/player.size,CONF.ZOOM_MIN,window.oceanZoomCap?oceanZoomCap():CONF.ZOOM_MAX)*cameraViewportScale():cam.z,z=Math.max(.15,Math.min(cam.z,desired)),hw=W/(2*z),hh=H/(2*z),speed=Math.hypot(player.vx||0,player.vy||0),pad=Math.min(3500,Math.max(1050,Math.hypot(hw,hh)*.7)+speed*.5),dx=clamp((player.vx||0)*1.4,-1800,1800),dy=clamp((player.vy||0)*1.4,-1800,1800),size=STREAM_CHUNK;return {z:z,hw:hw,hh:hh,pad:pad,l:Math.floor((cam.x-hw-pad+Math.min(0,dx))/size)*size,r:Math.ceil((cam.x+hw+pad+Math.max(0,dx))/size)*size,t:Math.floor((cam.y-hh-pad+Math.min(0,dy))/size)*size,b:Math.ceil((cam.y+hh+pad+Math.max(0,dy))/size)*size,cx:cam.x,cy:cam.y,dx:dx,dy:dy};}
+function streamView(){var desired=player.size?cameraTargetZoom(player.size,0):cam.z,z=Math.max(.15,Math.min(cam.z,desired)),hw=W/(2*z),hh=H/(2*z),speed=Math.hypot(player.vx||0,player.vy||0),pad=Math.min(3500,Math.max(1050,Math.hypot(hw,hh)*.7)+speed*.5),dx=clamp((player.vx||0)*1.4,-1800,1800),dy=clamp((player.vy||0)*1.4,-1800,1800),size=STREAM_CHUNK;return {z:z,hw:hw,hh:hh,pad:pad,l:Math.floor((cam.x-hw-pad+Math.min(0,dx))/size)*size,r:Math.ceil((cam.x+hw+pad+Math.max(0,dx))/size)*size,t:Math.floor((cam.y-hh-pad+Math.min(0,dy))/size)*size,b:Math.ceil((cam.y+hh+pad+Math.max(0,dy))/size)*size,cx:cam.x,cy:cam.y,dx:dx,dy:dy};}
 function streamRectPriority(x,y,w,h,v){var ax=Math.max(0,Math.abs(x+w/2-v.cx)-w/2),ay=Math.max(0,Math.abs(y+h/2-v.cy)-h/2),visible=x<cam.x+W/(2*cam.z)&&x+w>cam.x-W/(2*cam.z)&&y<cam.y+H/(2*cam.z)&&y+h>cam.y-H/(2*cam.z),soon=x<v.cx+v.hw&&x+w>v.cx-v.hw&&y<v.cy+v.hh&&y+h>v.cy-v.hh,near=x<v.cx+v.hw+v.pad*.45+v.dx&&x+w>v.cx-v.hw-v.pad*.45+v.dx&&y<v.cy+v.hh+v.pad*.45+v.dy&&y+h>v.cy-v.hh-v.pad*.45+v.dy;return {tier:visible?0:soon?1:near?2:3,d:ax*ax+ay*ay};}
 function streamScale(tier,z,rear){var max=rear?1:window.innerWidth<700?1:1.35;if(tier<=1)return rear?Math.min(max,Math.max(.5,Math.ceil(z*1.1/.1)*.1)):Math.min(max,Math.max(.65,Math.ceil(z*Math.min(2,Math.max(1.25,DPR))/.15)*.15));return tier===2?.45:.25;}
 

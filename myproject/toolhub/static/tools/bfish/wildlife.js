@@ -67,6 +67,7 @@ function updatePufferDefense(f,dt){
  f.inflated=lerp(f.inflated||0,target,Math.min(1,dt*9));
  f.puffBlocked=f.puffStage==='inflated'||f.puffStage==='deflating'&&(f.inflated||0)>.3;
 }
+var PUFFER_SPINE_DAMAGE=28;
 function handlePufferContact(f){
  if(!player.alive||gameState!=='playing')return;
  var reach=player.size*.43+f.size*(f.puffBlocked?1.55:.55),dx=player.x-f.x,dy=player.y-f.y,distance=Math.hypot(dx,dy);
@@ -84,8 +85,8 @@ function handlePufferContact(f){
  rkCollide(player,true);
  if(player.spawnProt>0||player.invulnTimer>0)return;
  if(player.buffs.shield>0){consumeShield(f);return;}
- player.hunger=Math.max(0,player.hunger-20);player.invulnTimer=1.1;player.hurtFlash=.5;
- addPopup(player.x,player.y-35,'刺豚扎伤 · 饱食 -20','#ffac93',true);sfx(155,.12,'sawtooth',.05);
+ player.hunger=Math.max(0,player.hunger-PUFFER_SPINE_DAMAGE);player.invulnTimer=1.1;player.hurtFlash=.5;
+ addPopup(player.x,player.y-35,'刺豚扎伤 · 饱食 -'+PUFFER_SPINE_DAMAGE,'#ffac93',true);sfx(155,.12,'sawtooth',.05);
 }
 var eatBeforeWildlife=playerEatFish;
 playerEatFish=function(f){
@@ -132,4 +133,4 @@ drawFishSprite=function(f,x,y,size,angle,tail,inflate,isPlayer,time){
 
 // Non-lethal contact attacks reduce satiety, with a distinct bite strength per species.
 var FISH_BITE_DAMAGE={'梭鱼':16,'海鳗':20,'石斑鱼':18,'鮟鱇鱼':18,'剑鱼':24,'鲨鱼':26,'哥布林鲨':28,'冰牙鲨':30,'深海巨鲨':36,'皇带鱼':16,'蝠鲼':15};
-function fishBiteDamage(f){var sp=f.spec;if(Object.prototype.hasOwnProperty.call(FISH_BITE_DAMAGE,sp.n))return FISH_BITE_DAMAGE[sp.n];return sp.aggr>=1?22:sp.aggr?18:15;}
+function fishBiteDamage(f){var sp=f.spec;var base=Object.prototype.hasOwnProperty.call(FISH_BITE_DAMAGE,sp.n)?FISH_BITE_DAMAGE[sp.n]:(sp.aggr>=1?22:sp.aggr?18:15);return base+4;}

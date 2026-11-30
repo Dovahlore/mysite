@@ -237,7 +237,7 @@ resetGame=function(){
  var dx=SITES[0].x-player.x,dy=SITES[0].y-player.y;player.x+=dx;player.y+=dy;
  fishes.forEach(function(f){if(f.born===-1){f.x+=dx;f.y+=dy;f.hx=f.x;f.hy=f.y;}else f.dead=true;});
  foods.forEach(function(f){f.dead=true;});
- cam.x=player.x;cam.y=player.y;
+ cam.x=player.x;cam.y=player.y;cam.z=cameraTargetZoom(player.size,0);
  for(var i=0;i<12;i++)spawnFood('shrimp');
 };
 var updateBeforeWorld=update;

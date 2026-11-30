@@ -80,8 +80,23 @@ var qLevel = (window.devicePixelRatio || 1) > 1.5 ? 2 : 1;
 var qTimer = 0, frameEMA = 0.016;
 var QBUB = [14, 26, 42], QPART = [90, 170, 260], QRAY = [0, 2, 4];
 
-function cameraViewportScale(w,h){return Math.hypot(w===undefined?W:w,h===undefined?H:h)/Math.hypot(1280,800)||1;}
-function cameraLogicalZoom(){return cam.z/cameraViewportScale();}
+function cameraViewportScale(w,h){
+  w=w===undefined?W:w;h=h===undefined?H:h;
+  // Portrait displays retain room to react across the narrow axis.
+  return Math.min(Math.hypot(w,h)/Math.hypot(1280,800),w/860)||1;
+}
+function cameraTargetZoom(size,pulse){
+  var growth=clamp((size-CONF.P_INIT_SIZE)/(CONF.P_MAX_SIZE-CONF.P_INIT_SIZE),0,1);
+  var depthCap=window.oceanZoomCap?oceanZoomCap():1.2;
+  var depthSpread=lerp(.72,1,clamp((depthCap-.72)/(.48),0,1));
+  var visual=.46+.70*Math.pow(1-growth,1.6)*depthSpread;
+  return visual*(1+.055*Math.max(0,pulse||0))*cameraViewportScale();
+}
+function gameplayZoomReference(){
+  // Keep the established size/depth speed and sensing balance independent
+  // of the view, display orientation, and any zoom animation.
+  return clamp(50/player.size,CONF.ZOOM_MIN,window.oceanZoomCap?oceanZoomCap():CONF.ZOOM_MAX);
+}
 function resizeCanvas(){
   var oldScale=cameraViewportScale();
   W = window.innerWidth; H = window.innerHeight;
@@ -2109,7 +2124,7 @@ var FOOD_INFO = {
   shrimp:   { cap: CONF.SHRIMP_CAP,   respawn: 1.3,  score: 3,   hunger: 4,  grow: 0.25, pIdx: 2 },
   pearl:    { cap: CONF.PEARL_CAP,    respawn: 9,    score: 50,  hunger: 22, grow: 1.6,  pIdx: 1 },
   starfish: { cap: CONF.STARFISH_CAP, respawn: 7,    score: 8,   hunger: 8,  grow: 0.7,  pIdx: 1 },
-  jelly:    { cap: CONF.JELLY_CAP,    respawn: 12,   score: 0,   hunger: 0,  grow: 0,    pIdx: 3 },
+  jelly:    { cap: CONF.JELLY_CAP,    respawn: 12,   score: 0,   hunger: 0,  grow: 0,    pIdx: 3, damage: 30 },
   crab:     { cap: 8,                 respawn: 8,    score: 10,  hunger: 10, grow: 0.8,  pIdx: 1 },
   star:     { cap: CONF.STAR_CAP,     respawn: 0,    score: 12,  hunger: 6,  grow: 0.9,  pIdx: 0 }
 };
@@ -2358,7 +2373,7 @@ function aiEatFish(predator, prey){
 function playerBitten(f){
   if(!player.alive||gameState!=="playing"||player.spawnProt>0||player.invulnTimer>0)return;
   if(player.buffs.shield>0){consumeShield(f);return;}
-  var loss = window.fishBiteDamage ? fishBiteDamage(f) : 15;
+  var loss = window.fishBiteDamage ? fishBiteDamage(f) : 19;
   player.hunger = Math.max(0, player.hunger - loss);
   var ka = Math.atan2(player.y - f.y, player.x - f.x);
   player.vx = Math.cos(ka) * 320; player.vy = Math.sin(ka) * 320;
@@ -2407,7 +2422,7 @@ function updateFish(f, dt){
   var pIsPrey = player.alive && player.spawnProt <= 0 && player.size < f.size * CONF.EAT_RATIO;
   var pd2 = dist2(f.x, f.y, player.x, player.y);
   if (pIsThreat && pd2 < tD2){ tD2 = pd2; threat = player; }
-  var aggroR = (520 + 340 * (1 - cameraLogicalZoom() / 1.45)) * (window.fishSenseFactor ? fishSenseFactor(f) : 1);
+  var aggroR = (520 + 340 * (1 - gameplayZoomReference() / 1.45)) * (window.fishSenseFactor ? fishSenseFactor(f) : 1);
   var canChasePlayer = window.playerPursuit ? playerPursuit(f, pIsPrey, aggroR, dt) : false;
   f.chasingPlayer=false;f.targetKind=null;
   // 猎杀: 明显大于玩家的凶猛鱼主动锁定追击(咬一口掉体型, 小到能吞才整吞)
@@ -2590,7 +2605,7 @@ function update(dt){
   var sprint = advanceSprint(dt, !!(sprintPointer || (window.MOBILE_INPUT && MOBILE_INPUT.dash) || keys.ShiftLeft || keys.ShiftRight));
   var useKeys = (kdx !== 0 || kdy !== 0);
 
-  motionScale = clamp(Math.pow(1 / cameraLogicalZoom(), 0.7), 1, 1.8);
+  motionScale = clamp(Math.pow(1 / gameplayZoomReference(), 0.7), 1, 1.8);
   var maxSpd = (CONF.P_BASE_SPD + player.size * CONF.P_SPD_PER_SIZE) * motionScale;
   if (player.buffs.speed > 0) maxSpd *= 1.42;
   if (sprint) maxSpd *= CONF.SPRINT_MULT;
@@ -2774,7 +2789,7 @@ function update(dt){
   }
 
   // ---- 摄像机 ----
-  var desiredZoom = clamp(50 / player.size, CONF.ZOOM_MIN, window.oceanZoomCap ? oceanZoomCap() : CONF.ZOOM_MAX) * (1 + 0.1 * Math.max(0, zoomPulse)) * cameraViewportScale();
+  var desiredZoom = cameraTargetZoom(player.size,zoomPulse);
   cam.z += (desiredZoom - cam.z) * Math.min(1, dt * 2.2);
   var ctx2 = player.x + player.vx * 0.22, cty = player.y + player.vy * 0.22;
   cam.x += (ctx2 - cam.x) * Math.min(1, dt * 5.5);
@@ -2884,20 +2899,23 @@ function updateFoods(dt){
       }
     }
     // 水母蜇
-    if (f.type === "jelly" && player.alive && f.stingCd <= 0){
+    if (f.type === "jelly" && player.alive && gameState === "playing" && f.stingCd <= 0){
       var rr2 = player.size * 0.45 + f.r;
       if (dist2(f.x, f.y, player.x, player.y) < rr2 * rr2){
         f.stingCd = 1.6;
         if (player.buffs.shield > 0 || player.invulnTimer > 0 || player.spawnProt > 0){
           // 被挡住
         } else {
-          player.hunger = Math.max(0, player.hunger - 12);
-          player.slowTimer = 1;
+          var stingDamage = FOOD_INFO.jelly.damage;
+          player.hunger = Math.max(0, player.hunger - stingDamage);
+          // A bloom counts as one hit, even if several jellyfish overlap.
+          player.invulnTimer = 1.6;
+          player.slowTimer = Math.max(player.slowTimer || 0, 1);
           player.hurtFlash = 0.5;
           var dx2 = player.x - f.x, dy2 = player.y - f.y;
           var dd = Math.sqrt(dx2 * dx2 + dy2 * dy2) || 1;
           player.vx += dx2 / dd * 200; player.vy += dy2 / dd * 200;
-          addPopup(player.x, player.y - player.size, "被水母蜇了! -饥饿", "#e1a3ff");
+          addPopup(player.x, player.y - player.size, "水母蜇伤 · 饱食 -" + stingDamage, "#e1a3ff");
           emitParticles(player.x, player.y, 8, 3);
           sfx(150, 0.14, "sawtooth", 0.06, 90);
         }
@@ -3632,7 +3650,7 @@ function resetGame(){
   player.starving = false; player.starveAcc = 0; player.shrinkAcc = 0;
   player.slowTimer = 0; player.hurtFlash = 0;
   player.buffs.magnet = 0; player.buffs.speed = 0; player.buffs.shield = 0; player.buffs.double = 0;
-  cam.x = player.x; cam.y = player.y; cam.z = CONF.ZOOM_MAX * cameraViewportScale();
+  cam.x = player.x; cam.y = player.y; cam.z = cameraTargetZoom(player.size,0);
   // 初始鱼群与食物(流送: 围绕出生点环带铺开)
   for (i = 0; i < 24; i++) spawnFish(true);
   for (i = 0; i < 16; i++) spawnFood("shrimp");
@@ -3645,50 +3663,50 @@ function resetGame(){
 }
 
 </script>
-<script src="expedition.js?v=6.38"></script>
-<script src="ocean-world.js?v=6.38"></script>
-<script src="ocean-biomes.js?v=6.38"></script>
-<script src="wildlife.js?v=6.38"></script>
-<script src="reef-polish.js?v=6.38"></script>
-<script src="geology-color.js?v=6.38"></script>
-<script src="streaming.js?v=6.38"></script>
-<script src="mobile-controls.js?v=6.38"></script>
-<script src="field-guide.js?v=6.38"></script>
-<script src="ocean-life.js?v=6.38"></script>
-<script src="treasure-art.js?v=6.38"></script>
-<script src="prey-markers.js?v=6.38"></script>
-<script src="living-ocean.js?v=6.38"></script>
-<script src="ocean-refinement.js?v=6.38"></script>
-<script src="decor-art.js?v=6.38"></script>
-<script src="world-details.js?v=6.38"></script>
-<script src="variety-art.js?v=6.38"></script>
-<script src="habitat-scenery.js?v=6.38"></script>
-<script src="seabed-life.js?v=6.38"></script>
-<script src="ocean-backdrops.js?v=6.38"></script>
-<script src="ocean-foreground.js?v=6.38"></script>
-<script src="cavern-paint.js?v=6.38"></script>
-<script src="cavern-world.js?v=6.38"></script>
-<script src="surface-attachments.js?v=6.38"></script>
-<script src="cave-air.js?v=6.38"></script>
-<script src="coral-expansion.js?v=6.38"></script>
-<script src="surface-wildlife.js?v=6.38"></script>
-<script src="stable-a-landscape.js?v=6.38"></script>
-<script src="benthic-contact.js?v=6.38"></script>
-<script src="orca-ecology.js?v=6.38"></script>
-<script src="shoal-life.js?v=6.38"></script>
-<script src="depth-bottom-life.js?v=6.38"></script>
-<script src="abyss-world.js?v=6.38"></script>
-<script src="abyss-gardens.js?v=6.38"></script>
-<script src="abyss-life.js?v=6.38"></script>
-<script src="lost-realms.js?v=6.38"></script>
-<script src="ruins-art.js?v=6.38"></script>
-<script src="ocean-atmosphere.js?v=6.38"></script>
-<script src="abyss-diversity.js?v=6.38"></script>
-<script src="supply-art.js?v=6.38"></script>
-<script src="layer-flora.js?v=6.38"></script>
-<script src="main-route-linkage.js?v=6.38"></script>
-<script src="terrain-joins.js?v=6.38"></script>
-<script src="optional-den-trails.js?v=6.38"></script>
+<script src="expedition.js?v=6.39"></script>
+<script src="ocean-world.js?v=6.39"></script>
+<script src="ocean-biomes.js?v=6.39"></script>
+<script src="wildlife.js?v=6.39"></script>
+<script src="reef-polish.js?v=6.39"></script>
+<script src="geology-color.js?v=6.39"></script>
+<script src="streaming.js?v=6.39"></script>
+<script src="mobile-controls.js?v=6.39"></script>
+<script src="field-guide.js?v=6.39"></script>
+<script src="ocean-life.js?v=6.39"></script>
+<script src="treasure-art.js?v=6.39"></script>
+<script src="prey-markers.js?v=6.39"></script>
+<script src="living-ocean.js?v=6.39"></script>
+<script src="ocean-refinement.js?v=6.39"></script>
+<script src="decor-art.js?v=6.39"></script>
+<script src="world-details.js?v=6.39"></script>
+<script src="variety-art.js?v=6.39"></script>
+<script src="habitat-scenery.js?v=6.39"></script>
+<script src="seabed-life.js?v=6.39"></script>
+<script src="ocean-backdrops.js?v=6.39"></script>
+<script src="ocean-foreground.js?v=6.39"></script>
+<script src="cavern-paint.js?v=6.39"></script>
+<script src="cavern-world.js?v=6.39"></script>
+<script src="surface-attachments.js?v=6.39"></script>
+<script src="cave-air.js?v=6.39"></script>
+<script src="coral-expansion.js?v=6.39"></script>
+<script src="surface-wildlife.js?v=6.39"></script>
+<script src="stable-a-landscape.js?v=6.39"></script>
+<script src="benthic-contact.js?v=6.39"></script>
+<script src="orca-ecology.js?v=6.39"></script>
+<script src="shoal-life.js?v=6.39"></script>
+<script src="depth-bottom-life.js?v=6.39"></script>
+<script src="abyss-world.js?v=6.39"></script>
+<script src="abyss-gardens.js?v=6.39"></script>
+<script src="abyss-life.js?v=6.39"></script>
+<script src="lost-realms.js?v=6.39"></script>
+<script src="ruins-art.js?v=6.39"></script>
+<script src="ocean-atmosphere.js?v=6.39"></script>
+<script src="abyss-diversity.js?v=6.39"></script>
+<script src="supply-art.js?v=6.39"></script>
+<script src="layer-flora.js?v=6.39"></script>
+<script src="main-route-linkage.js?v=6.39"></script>
+<script src="terrain-joins.js?v=6.39"></script>
+<script src="optional-den-trails.js?v=6.39"></script>
 <script>
 // 链接限定的地图预览，普通游戏保持原有规则。
 var mapPreview = new URLSearchParams(location.search).get('preview') === 'map';
@@ -3728,7 +3746,7 @@ if (mapPreview){
     stageIdx = stageOf(player.size);
     player.hungerShow = CONF.HUNGER_MAX;
     bannerTimer=0;zoomPulse=0;
-    cam.z = clamp(50 / player.size, CONF.ZOOM_MIN, CONF.ZOOM_MAX) * cameraViewportScale();
+    cam.z = cameraTargetZoom(player.size,0);
   };
   playerDie = function(){};
 }

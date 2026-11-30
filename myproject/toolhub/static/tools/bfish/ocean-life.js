@@ -1,5 +1,5 @@
 /* V6.9: ecological habitats, one-shot ink defence and earned field-guide records. */
-var ICE_CRAB_MIN=36,ICE_CRAB_DAMAGE=18;
+var ICE_CRAB_MIN=36,ICE_CRAB_DAMAGE=24;
 function chooseIceCrabHabitat(){
  for(var i=0;i<36;i++){var x=clamp(player.x+rand(-1800,1800),19750,26900),probe=clamp(player.y+rand(-500,500),450,6200);if(oceanRegion(x,probe)!==1||rkInside(x,probe,25))continue;var hit=foodSurfaceAt(x,probe),y=hit.surface-13;if(oceanRegion(x,y)!==1||Math.abs(y-player.y)>1900||rkInside(x,y,9))continue;if(survivalTime>1&&Math.abs(x-cam.x)<W/(2*cam.z)+80&&Math.abs(y-cam.y)<H/(2*cam.z)+80)continue;return {x:x,y:y,surface:hit.surface,reef:hit.reef};}return null;
 }
@@ -10,7 +10,7 @@ function oceanContactDamage(entity,amount,label,slow){
  player.hunger=Math.max(0,player.hunger-amount);player.invulnTimer=1.6;player.slowTimer=Math.max(player.slowTimer||0,slow||0);player.hurtFlash=.5;
  var dx=player.x-entity.x,dy=player.y-entity.y,d=Math.hypot(dx,dy)||1;player.vx+=dx/d*220;player.vy+=dy/d*220;addPopup(player.x,player.y-35,label+' · 饱食 -'+amount,'#db9df5',true);return true;
 }
-FOOD_INFO.toxicjelly={cap:7,respawn:9,score:0,hunger:0,grow:0,pIdx:3,hazard:true,damage:28};
+FOOD_INFO.toxicjelly={cap:7,respawn:9,score:0,hunger:0,grow:0,pIdx:3,hazard:true,damage:40};
 GUIDE_FOOD_NAMES.toxicjelly='剧毒水母';GUIDE_FOOD_HABITAT.toxicjelly='浅水区以外部分海廊、断层与洞口 · 有绕行空隙';
 var TOXIC_JELLY_AREAS=[{x:12600,y:5400,r:750},{x:17700,y:6450,r:700},{x:8500,y:9000,r:650},{x:15000,y:9500,r:750},{x:20100,y:9400,r:650},{x:9000,y:12800,r:800}];
 var lifeSpawn=spawnFood;spawnFood=function(type,bx,by){
@@ -36,11 +36,11 @@ var lifeFishUpdate=updateFish;updateFish=function(f,dt){
 };
 var lifeFoodUpdate=updateFoods;updateFoods=function(dt){
  for(var i=0;i<foods.length;i++){var f=foods[i];if(f.dead)continue;
- if(f.type==='bluecrab'){f.stingCd=Math.max(0,(f.stingCd||0)-dt);if(player.size<ICE_CRAB_MIN&&dist2(f.x,f.y,player.x,player.y)<Math.pow(player.size*.48+23,2)){oceanContactDamage(f,18,'蓝冰梭子蟹钳伤',.6);}}
+ if(f.type==='bluecrab'){f.stingCd=Math.max(0,(f.stingCd||0)-dt);if(player.size<ICE_CRAB_MIN&&dist2(f.x,f.y,player.x,player.y)<Math.pow(player.size*.48+23,2)){oceanContactDamage(f,ICE_CRAB_DAMAGE,'蓝冰梭子蟹钳伤',.6);}}
  if(f.type!=='toxicjelly')continue;
  if(dist2(f.x,f.y,player.x,player.y)>3600*3600){f.dead=true;continue;}
  f.stingCd=Math.max(0,f.stingCd-dt);f.x=f.anchorX+Math.sin(survivalTime*.35+f.seed)*55;f.y=f.anchorY+Math.sin(survivalTime*.6+f.seed)*42;var b={x:f.x,y:f.y,size:40,vx:0,vy:0};rkCollide(b,false);f.x=b.x;f.y=b.y;
- if(dist2(f.x,f.y,player.x,player.y)<Math.pow(player.size*.43+50,2))oceanContactDamage(f,28,'剧毒水母蜇伤',2.1);
+ if(dist2(f.x,f.y,player.x,player.y)<Math.pow(player.size*.43+50,2))oceanContactDamage(f,FOOD_INFO.toxicjelly.damage,'剧毒水母蜇伤',2.1);
  }lifeFoodUpdate(dt);
 };
 var lifeUpdate=update;update=function(dt){lifeUpdate(dt);if(gameState!=='playing')return;
@@ -63,7 +63,7 @@ var lifeFoodDraw=drawFood;drawFood=function(f,t){
  if(f.type==='jelly'||f.type==='toxicjelly'){paintJelly(ctx,f.x,f.y,f.type==='toxicjelly'?29:22,t+f.seed,f.type==='toxicjelly');return;}
  if(f.type==='crab'){ctx.save();ctx.translate(f.x,f.y);ctx.scale(.5,.5);ctx.filter='sepia(.7) saturate(1.4) hue-rotate(320deg)';drawBlueCrab(ctx,0,0,1,t,f.dir);ctx.restore();return;}
  lifeFoodDraw(f,t);
- if(f.type==='bluecrab'&&dist2(f.x,f.y,player.x,player.y)<450*450){ctx.save();ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillStyle=player.size<36?'#ffb59b':'#adebdc';ctx.fillText(player.size<36?'蓝冰梭子蟹 · 体长 36 可吃 · 钳伤 -18':'蓝冰梭子蟹 · 可捕食',f.x,f.y-38);ctx.restore();}
+ if(f.type==='bluecrab'&&dist2(f.x,f.y,player.x,player.y)<450*450){ctx.save();ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillStyle=player.size<36?'#ffb59b':'#adebdc';ctx.fillText(player.size<36?'蓝冰梭子蟹 · 体长 36 可吃 · 钳伤 -'+ICE_CRAB_DAMAGE:'蓝冰梭子蟹 · 可捕食',f.x,f.y-38);ctx.restore();}
 };
 function drawRibbonFish(g,s,t,oar){
  var length=oar?3.1:2.6,thick=oar?.15:.29;
@@ -104,7 +104,7 @@ function prepareGuideImage(entry){
 }
 function refreshGuideImages(){GUIDE_ENTRIES.forEach(function(entry){entry.image=GUIDE_RECORDS[guideKey(entry)]?entry.art:entry.silhouette;});var unlocked=GUIDE_ENTRIES.filter(function(e){return GUIDE_RECORDS[guideKey(e)];}).length;guide.querySelector('h2').textContent='海洋图鉴 · 已解锁 '+unlocked+' / '+GUIDE_ENTRIES.length;}
 // Correct the species notes without making locked entries reveal their data.
-var lifeGuideEntries=buildGuideEntries;buildGuideEntries=function(){var entries=lifeGuideEntries();entries.forEach(function(e){if(e.food==='bluecrab'){e.lines[1]='体长至少 36 可吃 · 不足时钳伤 -18';e.lines[2]='饱食 +11 · 基础成长 +0.065 · 刷新 32 秒';}if(e.spec&&e.spec.cuttle){e.lines=['陆架下方与暮光岩礁 · 避开冰海和火山热区','体长 18–32 · 遇到更大猎手会喷墨','每只仅能喷墨一次 · 墨团约 7.5 秒消散','喷墨后高速逃跑 · 绕出墨团追踪'];}});return entries;};
+var lifeGuideEntries=buildGuideEntries;buildGuideEntries=function(){var entries=lifeGuideEntries();entries.forEach(function(e){if(e.food==='bluecrab'){e.lines[1]='体长至少 36 可吃 · 不足时钳伤 -'+ICE_CRAB_DAMAGE;e.lines[2]='饱食 +11 · 基础成长 +0.065 · 刷新 32 秒';}if(e.spec&&e.spec.cuttle){e.lines=['陆架下方与暮光岩礁 · 避开冰海和火山热区','体长 18–32 · 遇到更大猎手会喷墨','每只仅能喷墨一次 · 墨团约 7.5 秒消散','喷墨后高速逃跑 · 绕出墨团追踪'];}});return entries;};
 // Rock-crevice morays: wait at an actual solid boundary, lunge briefly, then retreat.
 function findMorayDen(x,y,size){
  for(var ring=100;ring<=600;ring+=100){for(var i=0;i<16;i++){var a=i*Math.PI/8,dx=Math.cos(a),dy=Math.sin(a),rx=x+dx*ring,ry=y+dy*ring;if(ry<400||ry>10500||!rkInside(rx,ry,0))continue;var lo=Math.max(0,ring-100),hi=ring;if(rkInside(x+dx*lo,y+dy*lo,0))continue;for(var k=0;k<9;k++){var mid=(lo+hi)/2;if(rkInside(x+dx*mid,y+dy*mid,0))hi=mid;else lo=mid;}var px=x+dx*(lo-size*.6-18),py=y+dy*(lo-size*.6-18);if(!rkInside(px,py,size*.43+10))return {x:px,y:py,angle:Math.atan2(-dy,-dx)};}}return null;

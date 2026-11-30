@@ -5,6 +5,7 @@ var glowCopepodSpec=abyssSpecies('发光桡足类',6,10,44,.28,'copepod',['#7bba
 var electricRaySpec=oceanSpecies('电鳐',29,46,48,'ray',.49,['#8d8270','#d2c7a5','#4b504b'],'spots',[0,2],{electricRay:true,passive:true,nativeSize:true});electricRaySpec.abyssKind='electricray';
 [glassSquidSpec,combJellySpec,glowCopepodSpec].forEach(s=>{s.passive=true;s.sparseDrifter=true;FISH_MEAL_PROFILES[s.n]=[.6,.7];});
 combJellySpec.luminous=true;glowCopepodSpec.luminous=true;FISH_BITE_DAMAGE['电鳐']=18;
+var ELECTRIC_RAY_DAMAGE=34;
 var SHOAL_ONLY_SPECIES=new Set([anchovySpec,sardineSpec,anthiasSpec,cardinalSpec,fusilierSpec]);
 var chooseBeforeDiversity=chooseHabitatSpecies;
 function chooseSparseDrifter(x,y){
@@ -26,7 +27,7 @@ var steeringBeforeElectricRay=ecologySteering;
 ecologySteering=function(f,x,y){if(f.spec===electricRaySpec){y+=clamp(((f.rayBedY||f.hy+120)-120-f.y)/160,-1.5,1.5);var len=Math.hypot(x,y)||1;x/=len;y/=len;}return steeringBeforeElectricRay(f,x,y);};
 function updateRayElectricity(f,dt){
  f.electricCooldown=Math.max(0,f.electricCooldown-dt);f.electricFlash=Math.max(0,f.electricFlash-dt);f.stingCd=Math.max(0,(f.stingCd||0)-dt);
- if(f.electricState==='charge'){f.electricTimer-=dt;if(f.electricTimer<=0){f.electricState='rest';f.electricCooldown=8;f.electricFlash=.32;var radius=f.size*2.1+player.size*.25;if(player.alive&&dist2(f.x,f.y,player.x,player.y)<radius*radius)oceanContactDamage(f,22,'电鳐放电',1.1);}}
+ if(f.electricState==='charge'){f.electricTimer-=dt;if(f.electricTimer<=0){f.electricState='rest';f.electricCooldown=8;f.electricFlash=.32;var radius=f.size*2.1+player.size*.25;if(player.alive&&dist2(f.x,f.y,player.x,player.y)<radius*radius)oceanContactDamage(f,ELECTRIC_RAY_DAMAGE,'电鳐放电',1.1);}}
  else if(f.electricCooldown<=0&&player.alive&&player.spawnProt<=0&&dist2(f.x,f.y,player.x,player.y)<Math.pow(f.size*2.7+player.size*.3,2)){f.electricState='charge';f.electricTimer=.7;}
 }
 var fishBeforeElectricRay=updateFish;
@@ -66,4 +67,4 @@ paintAncient=function(g,sp,t){var k=sp.abyssKind;if(!['hagfish','blindcusk','sna
  }
 };
 var guideBeforeDiversity=buildGuideEntries;
-buildGuideEntries=function(){var entries=guideBeforeDiversity();entries.forEach(e=>{var sp=e.spec;if(!sp)return;if(SHOAL_ONLY_SPECIES.has(sp))e.lines[3]='仅鱼群生成 · 不加入常规单鱼池';if(sp===electricRaySpec)e.lines=['体长 29–46 · 浅海至第二层近底','接近后蓄电 0.7 秒 · 放电后休息 8 秒','近距放电：饱食 -22 · 短暂减速','海洋电鳐 · 体型足够可吞食'];if(sp===combJellySpec)e.lines[3]='四、五层稀疏出现 · 无刺细胞 · 彩色梳板表现含美术强化';if(sp===glassSquidSpec)e.lines[3]='第四层稀疏出现 · 半透明身体 · 不主动发光';if(sp===glowCopepodSpec)e.lines[3]='四、五层稀疏出现 · 小型发光甲壳动物';if(sp===blindCuskSpec)e.lines[3]='半透明鳗状身体 · 尖细尾部与细长腹鳍丝';if(sp===hagfishSpec)e.lines[3]='细长无鳞身体 · 口须、鳃孔 · 无成对胸鳍';if(sp===snailfishSpec)e.lines[3]='胶质圆头 · 宽胸鳍 · 腹部吸盘与逐渐收窄的尾';});return entries;};
+buildGuideEntries=function(){var entries=guideBeforeDiversity();entries.forEach(e=>{var sp=e.spec;if(!sp)return;if(SHOAL_ONLY_SPECIES.has(sp))e.lines[3]='仅鱼群生成 · 不加入常规单鱼池';if(sp===electricRaySpec)e.lines=['体长 29–46 · 浅海至第二层近底','接近后蓄电 0.7 秒 · 放电后休息 8 秒','近距放电：饱食 -'+ELECTRIC_RAY_DAMAGE+' · 短暂减速','海洋电鳐 · 体型足够可吞食'];if(sp===combJellySpec)e.lines[3]='四、五层稀疏出现 · 无刺细胞 · 彩色梳板表现含美术强化';if(sp===glassSquidSpec)e.lines[3]='第四层稀疏出现 · 半透明身体 · 不主动发光';if(sp===glowCopepodSpec)e.lines[3]='四、五层稀疏出现 · 小型发光甲壳动物';if(sp===blindCuskSpec)e.lines[3]='半透明鳗状身体 · 尖细尾部与细长腹鳍丝';if(sp===hagfishSpec)e.lines[3]='细长无鳞身体 · 口须、鳃孔 · 无成对胸鳍';if(sp===snailfishSpec)e.lines[3]='胶质圆头 · 宽胸鳍 · 腹部吸盘与逐渐收窄的尾';});return entries;};

@@ -253,10 +253,10 @@ function applyOceanCurrents(entity,dt){
 function oceanSpeedFactor(x,y){return oceanRegion(x,y)===1?.84:1;}
 function volcanoPhase(){var phase=survivalTime%VOLCANO.period;return {warning:phase<VOLCANO.warning,active:phase>=VOLCANO.warning&&phase<VOLCANO.warning+VOLCANO.active,phase:phase};}
 function hurtEnvironment(message,cost){
- if(player.spawnProt>0||player.invulnTimer>0)return;
+ if(!player.alive||gameState!=='playing'||player.spawnProt>0||player.invulnTimer>0)return;
  if(player.buffs.shield>0){player.buffs.shield=0;player.invulnTimer=1;banner('庇护挡下了环境伤害');return;}
  player.hunger=Math.max(0,player.hunger-cost);player.slowTimer=Math.max(player.slowTimer,1);player.hurtFlash=.45;player.invulnTimer=1.15;
- addPopup(player.x,player.y-35,message,'#ffb0a0');sfx(140,.12,'sawtooth',.04);
+ addPopup(player.x,player.y-35,message+' · 饱食 -'+cost,'#ffb0a0');sfx(140,.12,'sawtooth',.04);
 }
 function gateJellies(gate,time){
  var result=[];
@@ -273,11 +273,11 @@ function updateBiomeHazards(dt){
  for(var k=0;k<JELLY_GATES.length;k++){
   var gate=JELLY_GATES[k];if(dist2(player.x,player.y,gate.x,gate.y)>1300*1300)continue;
   var jellies=gateJellies(gate,survivalTime);
-  for(var j=0;j<jellies.length;j++)if(dist2(player.x,player.y,jellies[j].x,jellies[j].y)<Math.pow(player.size*.4+jellies[j].r,2))hurtEnvironment('水母蜇伤 · 饱食 -14',14);
+  for(var j=0;j<jellies.length;j++)if(dist2(player.x,player.y,jellies[j].x,jellies[j].y)<Math.pow(player.size*.4+jellies[j].r,2))hurtEnvironment('水母蜇伤',FOOD_INFO.jelly.damage);
  }
  var phase=volcanoPhase();
- if(phase.active&&Math.abs(player.x-VOLCANO.x)<170&&player.y>VOLCANO.y-1150&&player.y<VOLCANO.y+350){hurtEnvironment('火山热流 · 饱食 -18',18);V6.thermal=1;}
- if(phase.active&&player.y>VOLCANO.y+990&&player.y<VOLCANO.y+1280&&player.x>VOLCANO.x-1900&&player.x<VOLCANO.x+2100){hurtEnvironment('熔岩管灼伤 · 饱食 -14',14);V6.thermal=1;}
+ if(phase.active&&Math.abs(player.x-VOLCANO.x)<170&&player.y>VOLCANO.y-1150&&player.y<VOLCANO.y+350){hurtEnvironment('火山热流',30);V6.thermal=1;}
+ if(phase.active&&player.y>VOLCANO.y+990&&player.y<VOLCANO.y+1280&&player.x>VOLCANO.x-1900&&player.x<VOLCANO.x+2100){hurtEnvironment('熔岩管灼伤',26);V6.thermal=1;}
 }
 function attemptFlight(f){
  if(f.flightCooldown>0||f.y>370||f.x>19000)return false;
