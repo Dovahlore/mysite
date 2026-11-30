@@ -47,7 +47,7 @@ bakeFishBody=function(g,sp,R){
  g.fillStyle=sp.c3;g.beginPath();g.moveTo(R*.1,ry*.35);g.quadraticCurveTo(-R*.45,ry*1.75,-R*.25,ry*.65);g.closePath();g.fill();
  g.strokeStyle='rgba(13,30,41,.5)';g.lineWidth=R*.026;for(var j=0;j<4;j++){g.beginPath();g.moveTo(R*(.25+j*.075),-ry*.25);g.quadraticCurveTo(R*(.32+j*.075),0,R*(.24+j*.075),ry*.4);g.stroke();}g.restore();
 };
-function anglerLamp(f){var c=Math.cos(f.angle),s=Math.sin(f.angle),lx=f.size*.95,ly=-f.size*f.spec.ry*1.3;if(c<0)ly=-ly;return {x:f.x+lx*c-ly*s,y:f.y+lx*s+ly*c};}
+function anglerLamp(f){var c=Math.cos(f.angle),s=Math.sin(f.angle),lx=f.size*.95,ly=-f.size*f.spec.ry*1.3;if(fishMirrored(f,f.angle))ly=-ly;return {x:f.x+lx*c-ly*s,y:f.y+lx*s+ly*c};}
 var polishFishDraw=drawFishSprite;
 drawFishSprite=function(f,x,y,size,angle,tail,inflate,isPlayer,time){
  if(!isPlayer&&f.spec.shape==='angler'){

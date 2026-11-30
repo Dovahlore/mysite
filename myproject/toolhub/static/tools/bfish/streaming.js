@@ -2,7 +2,7 @@
 'use strict';
 var STREAM_CHUNK=2048;
 var STREAM={worker:null,busy:null,disabled:false,job:0,resident:0,maxBytes:(navigator.deviceMemory&&navigator.deviceMemory<=2?32:window.innerWidth<700?64:96)*1024*1024,loaded:0,evicted:0,failed:0,fallback:null,frame:0,nextScan:0,scanCount:0,lastScan:null,entries:null};
-var streamWorkerURL=new URL('streaming-worker.js?v=6.37',document.currentScript.src).href;
+var streamWorkerURL=new URL('streaming-worker.js?v=6.38',document.currentScript.src).href;
 var originalRockBake=rkBake;
 function rockBounds(r){
  var x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
@@ -211,7 +211,27 @@ STREAM.ready=false;el('t-start').disabled=true;el('t-start').textContent='海域
 var startBeforeStreaming=startOrRestart;
 startOrRestart=function(){if(STREAM.ready)startBeforeStreaming();};
 
-async function finishBootTerrain(){buildTerrainLightingNeighbors();for(var r of RK_list){var scale=Math.min(.35,768/Math.max(r.w,r.h)),c=newCanvas(Math.max(8,Math.ceil(r.w*scale)),Math.max(8,Math.ceil(r.h*scale))),g=c.getContext('2d'),im=g.createImageData(c.width,c.height);for(var row=0;row<c.height;row+=4){fillRockRows(r,im,row,Math.min(row+4,c.height));await bootYield();}g.putImageData(im,0,0);r.preview=c;r.spr=c;r.rearUnderlay=exactShelfRear(r,null);await bootYield();}}
+async function finishBootTerrain(){
+ buildTerrainLightingNeighbors();
+ var deadline=performance.now()+7;
+ for(var r of RK_list){
+  var scale=Math.min(.35,768/Math.max(r.w,r.h)),
+      c=newCanvas(Math.max(8,Math.ceil(r.w*scale)),Math.max(8,Math.ceil(r.h*scale))),
+      g=c.getContext('2d'),im=g.createImageData(c.width,c.height);
+  // Do as much useful work as a short time slice allows. Yielding every four
+  // rows burned hundreds of clamped timers even when those rows took <1 ms.
+  for(var row=0;row<c.height;){
+   var end=Math.min(row+4,c.height);
+   fillRockRows(r,im,row,end);row=end;
+   if(performance.now()>=deadline){await bootYield();deadline=performance.now()+7;}
+  }
+  g.putImageData(im,0,0);r.preview=c;r.spr=c;
+  // Since V6.37 only authored masonry rooms use an exact rear hull.
+  // Through-shafts have their own art and natural depressions use water.
+  r.rearUnderlay=(r===LOST_REALMS.temple||r===LOST_REALMS.mine)?exactShelfRear(r,null):null;
+  if(performance.now()>=deadline){await bootYield();deadline=performance.now()+7;}
+ }
+}
 
 // Only lighting uses the combined solid. Collision and each material's opacity stay unchanged.
 function terrainLightDistance(r,x,y,d){if(d< -320)return d;var wx=x+r.ax,wy=y+r.ay,neighbors=r.fusionNeighbors||[];for(var q of neighbors){if(wx<q.wx0||wx>q.wx1||wy<q.wy0||wy>q.wy1)continue;var other=rkField(q,wx-q.ax,wy-q.ay);if(other<d)d=other;if(d< -320)break;}return d;}

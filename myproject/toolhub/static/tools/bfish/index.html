@@ -59,6 +59,12 @@ function lerpAngle(a, b, t){
   while (d < -Math.PI) d += Math.PI * 2;
   return a + d * t;
 }
+// Keep dorsal/ventral orientation stable while the nose passes through vertical.
+function fishMirrored(entity, angle){
+  var x = Math.cos(angle);
+  if (entity.spriteLeft == null || Math.abs(x) > .17) entity.spriteLeft = x < 0;
+  return entity.spriteLeft;
+}
 function newCanvas(w, h){
   var c = document.createElement("canvas");
   c.width = Math.max(2, Math.ceil(w)); c.height = Math.max(2, Math.ceil(h));
@@ -869,7 +875,7 @@ function FF_draw(time){
     ctx.save();
     ctx.translate(dx, dy);
     ctx.rotate(ang);
-    if (Math.cos(ang) < 0) ctx.scale(1, -1);        // 掉头时背鳍仍朝上 (同 drawFishSprite)
+    if (fishMirrored(f, ang)) ctx.scale(1, -1);        // 掉头时背鳍仍朝上 (同 drawFishSprite)
     ctx.globalAlpha = bd.a;
     ctx.drawImage(spr, -wS / 2, -hS / 2, wS, hS);
     ctx.restore();
@@ -2070,7 +2076,7 @@ function spawnFish(avoidPlayer){
   f.state = "wander"; f.fleeTimer = 0; f.lungeT = 0; f.huntT = 0; f.huntCd = rand(0, 6);
   f.aggroTimer = 0; f.aggroCd = rand(0, 4);
   f.turnTimer = 0; f.turnInterval = rand(1, 3.5);
-  f.biome = zoneAt(px, py); f.dead = false; f.inflated = 0; f.born = survivalTime;
+  f.spriteLeft = null; f.biome = zoneAt(px, py); f.dead = false; f.inflated = 0; f.born = survivalTime;
   f.hx = px; f.hy = py;
   fishes.push(f);
 }
@@ -2528,7 +2534,7 @@ function updateFish(f, dt){
   if (f.y > flY - f.size * 0.25){ f.y = flY - f.size * 0.25; if (f.vy > 0) f.vy = -Math.abs(f.vy) * 0.4; }
   rkCollide(f, false);
 
-  var curSpd = Math.sqrt(cur2);
+  var curSpd = Math.hypot(f.vx, f.vy); // after contact, not the incoming speed
   if (curSpd > 8) f.angle = lerpAngle(f.angle, Math.atan2(f.vy, f.vx), Math.min(1, dt * 6));
   f.tailPhase += dt * (5 + curSpd * 0.12);
 
@@ -3280,7 +3286,7 @@ function drawFishSprite(f, x, y, s, angle, tailPhase, inflate, isPlayer, time){
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
-  if (Math.cos(angle) < 0) ctx.scale(1, -1);
+  if (fishMirrored(isPlayer ? player : f, angle)) ctx.scale(1, -1);
   var sw = Math.sin(tailPhase) * spr.tailAmp;
   ctx.save();
   ctx.translate(s * (spr.tailX || -0.78), 0);
@@ -3619,7 +3625,7 @@ function resetGame(){
   player.vx = 0; player.vy = 0;
   player.size = CONF.P_INIT_SIZE;
   ensurePlayerSprite();
-  player.angle = 0; player.tailPhase = 0;
+  player.angle = 0; player.spriteLeft = null; player.tailPhase = 0;
   player.hunger = CONF.HUNGER_MAX; player.hungerShow = CONF.HUNGER_MAX;
   player.gulp = 0; player.alive = true;
   player.spawnProt = 3; player.invulnTimer = 0; player.shieldFlash = 0;
@@ -3639,49 +3645,50 @@ function resetGame(){
 }
 
 </script>
-<script src="expedition.js?v=6.37"></script>
-<script src="ocean-world.js?v=6.37"></script>
-<script src="ocean-biomes.js?v=6.37"></script>
-<script src="wildlife.js?v=6.37"></script>
-<script src="reef-polish.js?v=6.37"></script>
-<script src="geology-color.js?v=6.37"></script>
-<script src="streaming.js?v=6.37"></script>
-<script src="mobile-controls.js?v=6.37"></script>
-<script src="field-guide.js?v=6.37"></script>
-<script src="ocean-life.js?v=6.37"></script>
-<script src="treasure-art.js?v=6.37"></script>
-<script src="prey-markers.js?v=6.37"></script>
-<script src="living-ocean.js?v=6.37"></script>
-<script src="ocean-refinement.js?v=6.37"></script>
-<script src="decor-art.js?v=6.37"></script>
-<script src="world-details.js?v=6.37"></script>
-<script src="variety-art.js?v=6.37"></script>
-<script src="habitat-scenery.js?v=6.37"></script>
-<script src="seabed-life.js?v=6.37"></script>
-<script src="ocean-backdrops.js?v=6.37"></script>
-<script src="ocean-foreground.js?v=6.37"></script>
-<script src="cavern-paint.js?v=6.37"></script>
-<script src="cavern-world.js?v=6.37"></script>
-<script src="surface-attachments.js?v=6.37"></script>
-<script src="cave-air.js?v=6.37"></script>
-<script src="coral-expansion.js?v=6.37"></script>
-<script src="surface-wildlife.js?v=6.37"></script>
-<script src="stable-a-landscape.js?v=6.37"></script>
-<script src="benthic-contact.js?v=6.37"></script>
-<script src="orca-ecology.js?v=6.37"></script>
-<script src="shoal-life.js?v=6.37"></script>
-<script src="depth-bottom-life.js?v=6.37"></script>
-<script src="abyss-world.js?v=6.37"></script>
-<script src="abyss-gardens.js?v=6.37"></script>
-<script src="abyss-life.js?v=6.37"></script>
-<script src="lost-realms.js?v=6.37"></script>
-<script src="ruins-art.js?v=6.37"></script>
-<script src="ocean-atmosphere.js?v=6.37"></script>
-<script src="abyss-diversity.js?v=6.37"></script>
-<script src="supply-art.js?v=6.37"></script>
-<script src="layer-flora.js?v=6.37"></script>
-<script src="terrain-joins.js?v=6.37"></script>
-<script src="optional-den-trails.js?v=6.37"></script>
+<script src="expedition.js?v=6.38"></script>
+<script src="ocean-world.js?v=6.38"></script>
+<script src="ocean-biomes.js?v=6.38"></script>
+<script src="wildlife.js?v=6.38"></script>
+<script src="reef-polish.js?v=6.38"></script>
+<script src="geology-color.js?v=6.38"></script>
+<script src="streaming.js?v=6.38"></script>
+<script src="mobile-controls.js?v=6.38"></script>
+<script src="field-guide.js?v=6.38"></script>
+<script src="ocean-life.js?v=6.38"></script>
+<script src="treasure-art.js?v=6.38"></script>
+<script src="prey-markers.js?v=6.38"></script>
+<script src="living-ocean.js?v=6.38"></script>
+<script src="ocean-refinement.js?v=6.38"></script>
+<script src="decor-art.js?v=6.38"></script>
+<script src="world-details.js?v=6.38"></script>
+<script src="variety-art.js?v=6.38"></script>
+<script src="habitat-scenery.js?v=6.38"></script>
+<script src="seabed-life.js?v=6.38"></script>
+<script src="ocean-backdrops.js?v=6.38"></script>
+<script src="ocean-foreground.js?v=6.38"></script>
+<script src="cavern-paint.js?v=6.38"></script>
+<script src="cavern-world.js?v=6.38"></script>
+<script src="surface-attachments.js?v=6.38"></script>
+<script src="cave-air.js?v=6.38"></script>
+<script src="coral-expansion.js?v=6.38"></script>
+<script src="surface-wildlife.js?v=6.38"></script>
+<script src="stable-a-landscape.js?v=6.38"></script>
+<script src="benthic-contact.js?v=6.38"></script>
+<script src="orca-ecology.js?v=6.38"></script>
+<script src="shoal-life.js?v=6.38"></script>
+<script src="depth-bottom-life.js?v=6.38"></script>
+<script src="abyss-world.js?v=6.38"></script>
+<script src="abyss-gardens.js?v=6.38"></script>
+<script src="abyss-life.js?v=6.38"></script>
+<script src="lost-realms.js?v=6.38"></script>
+<script src="ruins-art.js?v=6.38"></script>
+<script src="ocean-atmosphere.js?v=6.38"></script>
+<script src="abyss-diversity.js?v=6.38"></script>
+<script src="supply-art.js?v=6.38"></script>
+<script src="layer-flora.js?v=6.38"></script>
+<script src="main-route-linkage.js?v=6.38"></script>
+<script src="terrain-joins.js?v=6.38"></script>
+<script src="optional-den-trails.js?v=6.38"></script>
 <script>
 // 链接限定的地图预览，普通游戏保持原有规则。
 var mapPreview = new URLSearchParams(location.search).get('preview') === 'map';

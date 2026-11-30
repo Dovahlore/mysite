@@ -9,7 +9,7 @@ function paintOrca(g,s,phase){g.save();g.scale(s,s);var age=clamp((s-10)/100,0,1
 PLAYER_SPEC={n:'虎鲸',shape:'orca',ry:.46,c1:'#1e3543',c2:'#edf5e9',c3:'#10232f',pat:'orca',tail:'flukes'};
 bakePlayerSprites=function(R){var c=newCanvas(720,520),g=c.getContext('2d');g.translate(360,300);paintOrca(g,200,0);return {body:c,tail:newCanvas(2,2),bakeR:256,tailAmp:.12,tailX:-.9,tailLen:1};};
 var spritesBeforeOrca=bakeAllSprites;bakeAllSprites=function(){spritesBeforeOrca();SP.playerGlow=makeGlowSprite(90,'rgba(114,200,211,.2)');};
-var drawBeforeOrca=drawFishSprite;drawFishSprite=function(f,x,y,s,a,t,inflate,isPlayer,time){if(!isPlayer){drawBeforeOrca(f,x,y,s,a,t,inflate,isPlayer,time);return;}ctx.save();ctx.translate(x,y);ctx.rotate(a);if(Math.cos(a)<0)ctx.scale(1,-1);paintOrca(ctx,s,t);ctx.restore();};
+var drawBeforeOrca=drawFishSprite;drawFishSprite=function(f,x,y,s,a,t,inflate,isPlayer,time){if(!isPlayer){drawBeforeOrca(f,x,y,s,a,t,inflate,isPlayer,time);return;}ctx.save();ctx.translate(x,y);ctx.rotate(a);if(fishMirrored(player,a))ctx.scale(1,-1);paintOrca(ctx,s,t);ctx.restore();};
 var WEB_ADDITIONS=[];
 function addWebFish(name,min,max,speed,ry,colors,kind,regions,aggr){var sp=oceanSpecies(name,min,max,speed,ry>.5?'tall':'slim',ry,colors,'none',regions,{webKind:kind,aggr:aggr||0,schooling:min<26});sp.bio=[0,0,0,0];WEB_ADDITIONS.push(sp);FISH_MEAL_PROFILES[name]=[min<20?.85:1.1,min<20?.95:1.15];regions.forEach(r=>REGIONS[r].indices.push(SPECIES.indexOf(sp)));return sp;}
 var anthiasSpec=addWebFish('金线花鮨',7,13,70,.5,['#df8a9f','#f6d3bc','#9d4e80'],'anthias',[0,2]);

@@ -77,7 +77,7 @@ function drawRibbonFish(g,s,t,oar){
 }
 var lifeFishDraw=drawFishSprite;drawFishSprite=function(f,x,y,s,a,t,inflate,isPlayer,time){
  if(isPlayer||f.spec.leviathan||(!f.spec.cuttle&&!f.spec.flying&&f.spec.shape!=='ray'&&f.spec.shape!=='eel')){lifeFishDraw(f,x,y,s,a,t,inflate,isPlayer,time);return;}
- ctx.save();ctx.translate(x,y);ctx.rotate(a);if(Math.cos(a)<0)ctx.scale(1,-1);var g=ctx,sp=f.spec;
+ ctx.save();ctx.translate(x,y);ctx.rotate(a);if(fishMirrored(f,a))ctx.scale(1,-1);var g=ctx,sp=f.spec;
  if(sp.shape==='eel'){drawRibbonFish(g,s,t,sp.n==='皇带鱼');}
  else if(sp.shape==='ray'){
  var wave=Math.sin(t*1.2)*.18;g.strokeStyle='#648fa6';g.lineWidth=s*.045;g.beginPath();g.moveTo(-s*.65,0);g.bezierCurveTo(-s*1.7,s*.05,-s*2,s*.35,-s*2.4,s*.2);g.stroke();var grad=g.createLinearGradient(0,-s*1.4,0,s*1.4);grad.addColorStop(0,'#203e57');grad.addColorStop(.5,'#597f8e');grad.addColorStop(1,'#182f49');g.fillStyle=grad;g.lineWidth=s*.018;g.strokeStyle='#8bbac3';g.beginPath();g.moveTo(s*.8,-s*.18);g.bezierCurveTo(s*.15,-s*.4,-s*.1,-s*(1.55+wave),-s*.75,-s*(1.65+wave));g.quadraticCurveTo(-s*.4,-s*.55,-s*.8,0);g.quadraticCurveTo(-s*.4,s*.55,-s*.75,s*(1.65+wave));g.bezierCurveTo(-s*.1,s*(1.55+wave),s*.15,s*.4,s*.8,s*.18);g.closePath();g.fill();g.stroke();g.fillStyle='#b1cace55';g.beginPath();g.ellipse(s*.1,0,s*.55,s*.25,0,0,Math.PI*2);g.fill();g.strokeStyle='#99bbc6';g.lineWidth=s*.08;for(var side=-1;side<=1;side+=2){g.beginPath();g.moveTo(s*.68,side*s*.21);g.quadraticCurveTo(s*1.12,side*s*.38,s*.95,side*s*.08);g.stroke();g.fillStyle='#0f2735';g.beginPath();g.arc(s*.6,side*s*.18,s*.045,0,Math.PI*2);g.fill();}}
@@ -141,7 +141,7 @@ var lifeAnglerBody=bakeFishBody;bakeFishBody=function(g,sp,R){
  g.strokeStyle='#9cb7b5';g.lineWidth=R*.045;g.beginPath();g.moveTo(-R*.08,-R*.67);g.bezierCurveTo(R*.07,-R*1.48,R*.81,-R*1.48,R*.95,-R*sp.ry*1.3);g.stroke();var lx=R*.95,ly=-R*sp.ry*1.3,glow=g.createRadialGradient(lx,ly,0,lx,ly,R*.28);glow.addColorStop(0,'#efffdc');glow.addColorStop(.3,'#b6ffbcbb');glow.addColorStop(1,'#87f0c000');g.fillStyle=glow;g.beginPath();g.arc(lx,ly,R*.28,0,Math.PI*2);g.fill();g.fillStyle='#e7ffd6';g.beginPath();g.ellipse(lx,ly,R*.09,R*.13,0,0,Math.PI*2);g.fill();g.restore();
 };
 var denArt=drawFishSprite;drawFishSprite=function(f,x,y,s,a,t,inflate,isPlayer,time){
- if(!isPlayer&&f.spec.n==='海鳗'&&f.morayDen&&(f.morayState==='wait'||f.morayState==='warning')){ctx.save();ctx.translate(x,y);ctx.rotate(a);if(Math.cos(a)<0)ctx.scale(1,-1);ctx.beginPath();ctx.rect(-s*.4,-s,s*1.4,s*2);ctx.clip();drawRibbonFish(ctx,s,t,false);ctx.restore();if(f.morayState==='warning'){ctx.save();ctx.fillStyle='#ffb694';ctx.font='13px system-ui';ctx.textAlign='center';ctx.fillText('海鳗蓄势 · 避开洞口',x,y-s-15);ctx.restore();}return;}
+ if(!isPlayer&&f.spec.n==='海鳗'&&f.morayDen&&(f.morayState==='wait'||f.morayState==='warning')){ctx.save();ctx.translate(x,y);ctx.rotate(a);if(fishMirrored(f,a))ctx.scale(1,-1);ctx.beginPath();ctx.rect(-s*.4,-s,s*1.4,s*2);ctx.clip();drawRibbonFish(ctx,s,t,false);ctx.restore();if(f.morayState==='warning'){ctx.save();ctx.fillStyle='#ffb694';ctx.font='13px system-ui';ctx.textAlign='center';ctx.fillText('海鳗蓄势 · 避开洞口',x,y-s-15);ctx.restore();}return;}
  denArt(f,x,y,s,a,t,inflate,isPlayer,time);
 };
 var denGuide=buildGuideEntries;buildGuideEntries=function(){var entries=denGuide();entries.forEach(function(e){if(e.spec&&e.spec.n==='海鳗')e.lines=['岩壁裂隙与洞口 · 平时探头守候','猎物靠近会蓄势短扑，随后退回洞口','同体型扑咬 -14 饱食 · 大体型会吞食你','先避开扑击，再从侧面捕食'];});return entries;};

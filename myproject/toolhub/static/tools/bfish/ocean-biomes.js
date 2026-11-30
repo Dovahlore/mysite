@@ -399,7 +399,7 @@ applyOceanCurrents=function(entity,dt){
 var drawFishBeforeBiomes=drawFishSprite;
 drawFishSprite=function(f,x,y,s,a,t,inflate,isPlayer,time){
  if(isPlayer||(!f.spec.flying&&!f.spec.leviathan)){var folded=isPlayer&&NARROW_SHORTCUTS.some(function(g){return g.compressed;});drawFishBeforeBiomes(f,x,y,folded?s*.68:s,a,t,inflate,isPlayer,time);return;}
- ctx.save();ctx.translate(x,y);ctx.rotate(a);if(Math.cos(a)<0)ctx.scale(1,-1);
+ ctx.save();ctx.translate(x,y);ctx.rotate(a);if(fishMirrored(f,a))ctx.scale(1,-1);
  if(f.spec.flying){
   var spread=f.airTime>0?1:.5;ctx.fillStyle='rgba(150,218,232,.72)';
   ctx.beginPath();ctx.moveTo(s*.2,-s*.15);ctx.lineTo(-s*.7,-s*1.65*spread);ctx.lineTo(-s*.85,-s*.12);ctx.fill();

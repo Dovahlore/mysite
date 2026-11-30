@@ -24,7 +24,10 @@ function drawAWorldLayer(g,layer,zone,view){var l=STABLE_A[layer],hw=view.w/(2*v
    if(y-height>view.y+hh||y<view.y-hh-100||decorNoise(seed,14)<.28)continue;g.save();g.translate(x,y+22);g.rotate(Math.atan(slope(u)));g.drawImage(aRockArt(patch.zone,seed),-width/2,-height*157/160,width,height);g.restore();
   }
   var first=Math.floor((left-shift)/1100),last=Math.ceil((right+20-shift)/1100),fill=g.createLinearGradient(first*1100+shift,0,last*1100+shift,0);for(var stop=first;stop<=last;stop++)fill.addColorStop((stop-first)/(last-first),aReliefStyle(patchAt(stop).zone,layer,band).top);
-  g.fillStyle=fill;g.beginPath();for(var x=left;x<=right+20;x+=20){var y=root(x-shift);if(x===left)g.moveTo(x,y);else g.lineTo(x,y);}g.lineTo(right+20,bandBottom+8);g.lineTo(left,bandBottom+8);g.closePath();g.fill();
+  g.fillStyle=fill;g.beginPath();var ridgeLeft=Math.floor((left-shift)/20)*20,ridgeRight=Math.ceil((right+20-shift)/20)*20;
+  g.moveTo(ridgeLeft+shift,root(ridgeLeft));
+  for(var u=ridgeLeft+20;u<=ridgeRight;u+=20)g.lineTo(u+shift,root(u));
+  g.lineTo(ridgeRight+shift,bandBottom+8);g.lineTo(ridgeLeft+shift,bandBottom+8);g.closePath();g.fill();
   // Eroded, discontinuous beds instead of parallel ruled lines. Each lens
   // is anchored in the plane's coordinate system, including across cache pans.
   g.save();g.clip();
@@ -57,10 +60,55 @@ function drawAWorldLayer(g,layer,zone,view){var l=STABLE_A[layer],hw=view.w/(2*v
  }
 }
 var A_PLANE_CACHE=[];
-function drawStableALayers(time){var zone=sceneryZoneAt(cam.x,cam.y),margin=128;
- for(var layer=0;layer<3;layer++){var l=STABLE_A[layer],cache=A_PLANE_CACHE[layer],res=[.55,.8,1][layer],cw=W+margin*2,ch=H+margin*2,changed=!cache||cache.w!==W||cache.h!==H||Math.abs(cam.z/cache.z-1)>.025||Math.abs(cam.x-cache.x)*l.x*cam.z>64||Math.abs(cam.y-cache.y)*l.y*cam.z>64;
-  if(changed){if(!cache)cache=A_PLANE_CACHE[layer]={};var pw=Math.ceil(cw*res),ph=Math.ceil(ch*res);if(!cache.raw||cache.raw.width!==pw||cache.raw.height!==ph){cache.raw=newCanvas(pw,ph);cache.canvas=l.blur?newCanvas(pw,ph):cache.raw;}var g=cache.raw.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,pw,ph);g.setTransform(cam.z*res,0,0,cam.z*res,pw/2-cam.x*cam.z*res,ph/2-cam.y*cam.z*res);drawAWorldLayer(g,layer,zone,{x:cam.x,y:cam.y,z:cam.z,w:cw,h:ch});if(l.blur){var out=cache.canvas.getContext('2d');out.clearRect(0,0,pw,ph);out.filter='blur('+(l.blur*res)+'px)';out.drawImage(cache.raw,0,0);out.filter='none';}cache.x=cam.x;cache.y=cam.y;cache.z=cam.z;cache.w=W;cache.h=H;cache.worldW=cw/cam.z;cache.worldH=ch/cam.z;}
-  var x=cache.x-cache.worldW/2+(cam.x-cache.x)*(1-l.x),y=cache.y-cache.worldH/2+(cam.y-cache.y)*(1-l.y);ctx.drawImage(cache.canvas,x,y,cache.worldW,cache.worldH);
+function rebuildAPlane(layer,cache,zone,cw,ch){
+ var l=STABLE_A[layer],res=[.55,.8,1][layer],pw=Math.ceil(cw*res),ph=Math.ceil(ch*res);
+ if(!cache.raw||cache.raw.width!==pw||cache.raw.height!==ph){
+  cache.raw=newCanvas(pw,ph);cache.canvas=l.blur?newCanvas(pw,ph):cache.raw;
+ }
+ var g=cache.raw.getContext('2d'),scale=cam.z*res;
+ g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,pw,ph);
+ g.setTransform(scale,0,0,scale,pw/2-cam.x*scale,ph/2-cam.y*scale);
+ // Raster size is rounded to pixels: use its exact inverse when drawing it
+ // back, so both a cache refresh and a resize keep the same world center.
+ cache.worldW=pw/scale;cache.worldH=ph/scale;
+ drawAWorldLayer(g,layer,zone,{x:cam.x,y:cam.y,z:cam.z,w:pw/res,h:ph/res});
+ if(l.blur){
+  var out=cache.canvas.getContext('2d');out.clearRect(0,0,pw,ph);
+  out.filter='blur('+(l.blur*res)+'px)';out.drawImage(cache.raw,0,0);out.filter='none';
+ }
+ cache.x=cam.x;cache.y=cam.y;cache.z=cam.z;cache.w=W;cache.h=H;
+}
+function drawStableALayers(time){
+ var margin=152,hh=H/(2*cam.z),overlap=false;
+ for(var band=0;band<A_BAND_TOP.length;band++)
+  if(cam.y-hh-24<A_FOG_END[band]&&cam.y+hh+24>A_BAND_TOP[band])overlap=true;
+ // There are no A terraces in the deep/hadal oceans. Keep prior canvases for
+ // ascent, but don't redraw three empty rasters while descending.
+ if(!overlap)return;
+ var zone=sceneryZoneAt(cam.x,cam.y),cw=W+margin*2,ch=H+margin*2,warm=-1,priority=0;
+ for(var layer=0;layer<3;layer++){
+  var l=STABLE_A[layer],cache=A_PLANE_CACHE[layer]||(A_PLANE_CACHE[layer]={});
+  if(!cache.raw||cache.w!==W||cache.h!==H){
+   rebuildAPlane(layer,cache,zone,cw,ch);continue;
+  }
+  var xRoom=(cache.worldW/2-Math.abs(cam.x-cache.x)*l.x)*cam.z-W/2,
+      yRoom=(cache.worldH/2-Math.abs(cam.y-cache.y)*l.y)*cam.z-H/2,
+      safeRoom=Math.min(xRoom,yRoom),zoomError=Math.abs(cam.z/cache.z-1);
+  if(safeRoom<16||zoomError>.19){
+   // Teleport or a sharp resize: never show the outer edge of the cache.
+   rebuildAPlane(layer,cache,zone,cw,ch);continue;
+  }
+  var score=Math.max((76-safeRoom)/60,zoomError/.095-1);
+  if(score>priority){priority=score;warm=layer;}
+ }
+ // Normal pan/zoom renews one plane at a time, instead of three transforms,
+ // texture passes and blurs landing together on the same animation frame.
+ if(warm>=0)rebuildAPlane(warm,A_PLANE_CACHE[warm],zone,cw,ch);
+ for(var layer=0;layer<3;layer++){
+  var l=STABLE_A[layer],cache=A_PLANE_CACHE[layer],
+      x=cache.x-cache.worldW/2+(cam.x-cache.x)*(1-l.x),
+      y=cache.y-cache.worldH/2+(cam.y-cache.y)*(1-l.y);
+  ctx.drawImage(cache.canvas,x,y,cache.worldW,cache.worldH);
  }
 }
 var bakeBeforeStableA=bakeBackgrounds;bakeBackgrounds=async function(){await bakeBeforeStableA();await bootYield();A_ROCK_ART.clear();A_PLANE_CACHE=[];DECOR_CATALOGUE.forEach(e=>{if(e.kind!=='视差背景'||e.name.includes('船舱'))return;var layer=e.name.includes('远景')?0:e.name.includes('中景')?1:2,c=newCanvas(768,768),g=c.getContext('2d'),view={x:8000,y:5400,z:.45,w:768,h:768,forceZone:e.zone};g.setTransform(view.z,0,0,view.z,384-view.x*view.z,384-view.y*view.z);drawAWorldLayer(g,layer,e.zone,view);e.canvas=STABLE_A[layer].blur?blurBackdropCanvas(c,STABLE_A[layer].blur):c;e.note='连续岩床与法线贴合 · 近层清晰、远层景深 · 世界固定生态与分层高度';});};

@@ -81,7 +81,7 @@ function drawCaveLights(r,l,t,right,bottom){
     var offset=(player.x-beamX)/halfW*70;
     var size=clamp(player.size*.86+12,18,40);
     ctx.translate(offset,-19);
-    if(Math.cos(player.angle)<0)ctx.scale(-1,1);
+    if(fishMirrored(player,player.angle))ctx.scale(-1,1);
     ctx.globalAlpha=.68*Math.min(1,edge*3)*(.45+.55*u);
     ctx.fillStyle='#0c222d';
     ctx.beginPath();

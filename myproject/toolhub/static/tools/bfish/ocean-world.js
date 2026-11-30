@@ -134,22 +134,24 @@ function buildWorldAtlas(){
 }
 // Large massifs are drawn from a cheap full silhouette, then enhanced by nearby tiles.
 RK_draw=function(time){
+ var xf=ctx.getTransform();
  var l=cam.x-W/(2*cam.z)-60,r=cam.x+W/(2*cam.z)+60,t=cam.y-H/(2*cam.z)-60,b=cam.y+H/(2*cam.z)+60;
  for(var i=0;i<RK_list.length;i++){
   var rock=RK_list[i];if(rock.wx1<l||rock.wx0>r||rock.wy1<t||rock.wy0>b)continue;
   if(!rock.tiles){ctx.drawImage(rock.spr,rock.wx0,rock.wy0,rock.w,rock.h);continue;}
   for(var j=0;j<rock.tiles.length;j++){
    var tile=rock.tiles[j];if(tile.wx1<l||tile.wx0>r||tile.wy1<t||tile.wy0>b)continue;
-   // Subpixel raster clips can both round inward along shared tile borders.
-   // The feathered edges use the same overview, so a narrow bleed safely
-   // seals the hairline whether either neighbor is loaded or still pending.
-   var bleed=2,left=tile.wx0>rock.wx0?bleed:0,top=tile.wy0>rock.wy0?bleed:0,
-       right=tile.wx1<rock.wx1?bleed:0,bottom=tile.wy1<rock.wy1?bleed:0;
-   var x=tile.wx0-left,y=tile.wy0-top,w=tile.w+left+right,h=tile.h+top+bottom;
-   if(tile.streamBytes)ctx.drawImage(tile.spr,x,y,w,h);
-   else{
-    if(!tile.previewClip){tile.previewClip=new Path2D();tile.previewClip.rect(x,y,w,h);}
-    ctx.save();ctx.clip(tile.previewClip);ctx.drawImage(rock.preview,rock.wx0,rock.wy0,rock.w,rock.h);ctx.restore();
+   // Shared device-pixel edges assign each pixel to exactly one tile. A
+   // world-space bleed can double the opacity of a translucent rock outline
+   // and produce a crawling grid as the camera's subpixels change.
+   var left=Math.round(tile.wx0*xf.a+xf.e),right=Math.round(tile.wx1*xf.a+xf.e),
+       top=Math.round(tile.wy0*xf.d+xf.f),bottom=Math.round(tile.wy1*xf.d+xf.f);
+   if(left>=right||top>=bottom)continue;
+   if(tile.streamBytes){
+    ctx.drawImage(tile.spr,(left-xf.e)/xf.a,(top-xf.f)/xf.d,(right-left)/xf.a,(bottom-top)/xf.d);
+   }else{
+    ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
+    ctx.setTransform(xf);ctx.drawImage(rock.preview,rock.wx0,rock.wy0,rock.w,rock.h);ctx.restore();
    }
   }
  }
@@ -163,6 +165,7 @@ function chooseHabitatSpecies(x,y,small){
  }return SPECIES[0];
 }
 function initHabitatFish(f,sp,x,y,size){
+ f.spriteLeft=null;
  if(tierOf(sp)===3&&player.size>90)size*=Math.min(1.6,1+(player.size-90)/100);
  var angle=rand(-Math.PI,Math.PI);
  Object.assign(f,{specIdx:SPECIES.indexOf(sp),spec:sp,size:size,x:x,y:y,hx:x,hy:y,vx:0,vy:0,angle:angle,wanderA:angle,tailPhase:rand(0,6.28),hunger:rand(55,85),state:'wander',fleeTimer:0,lungeT:0,huntT:0,huntCd:rand(4,10),aggroTimer:0,aggroCd:4,turnTimer:0,turnInterval:rand(2,5),biome:zoneAt(x,y),dead:false,inflated:0,born:survivalTime,terrainSteer:null,rareDen:null});
@@ -247,7 +250,7 @@ update=function(dt){
 var fishDrawBeforeDugong=drawFishSprite;
 drawFishSprite=function(f,x,y,s,a,t,inflate,isPlayer,time){
  if(isPlayer||!f.spec.rareDugong){fishDrawBeforeDugong(f,x,y,s,a,t,inflate,isPlayer,time);return;}
- ctx.save();ctx.translate(x,y);ctx.rotate(a);if(Math.cos(a)<0)ctx.scale(1,-1);
+ ctx.save();ctx.translate(x,y);ctx.rotate(a);if(fishMirrored(f,a))ctx.scale(1,-1);
  var g=ctx.createLinearGradient(0,-s*.65,0,s*.65);g.addColorStop(0,'#b8cdc6');g.addColorStop(1,'#7b9995');ctx.fillStyle=g;
  ctx.beginPath();ctx.ellipse(0,0,s*1.2,s*.6,0,0,Math.PI*2);ctx.fill();
  ctx.fillStyle='#829e99';ctx.save();ctx.translate(-s,0);ctx.rotate(Math.sin(t)*.13);ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(-s*.8,-s*.7,-s*.95,-s*.45);ctx.lineTo(-s*.7,0);ctx.lineTo(-s*.95,s*.45);ctx.quadraticCurveTo(-s*.8,s*.7,0,0);ctx.fill();ctx.restore();

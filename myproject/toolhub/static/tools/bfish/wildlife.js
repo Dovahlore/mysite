@@ -100,7 +100,7 @@ drawFishSprite=function(f,x,y,size,angle,tail,inflate,isPlayer,time){
  var rx=size*lerp(1.12,1.22,ease),ry=size*lerp(.39,1.22,ease),spikeLength=size*.38*ease;
  if(warn)ry*=1+Math.sin(time*14)*.04;
  var r=Math.max(rx,ry)+spikeLength;
- ctx.save();ctx.translate(x,y);ctx.rotate(angle);if(Math.cos(angle)<0)ctx.scale(1,-1);
+ ctx.save();ctx.translate(x,y);ctx.rotate(angle);if(fishMirrored(f,angle))ctx.scale(1,-1);
  // A streamlined, folded silhouette becomes a round, warm-coloured defensive ball.
  ctx.fillStyle=amount>.45?'#b88745':'#618d79';
  var tailLength=size*lerp(.78,.32,ease),tailHeight=size*lerp(.34,.16,ease);
