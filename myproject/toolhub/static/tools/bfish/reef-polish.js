@@ -57,16 +57,25 @@ drawFishSprite=function(f,x,y,size,angle,tail,inflate,isPlayer,time){
  polishFishDraw(f,x,y,size,angle,tail,inflate,isPlayer,time);
 };
 var depthMask=document.createElement('canvas'),depthCtx=depthMask.getContext('2d');
+function depthVisibilityAmount(){
+ return gameState==='playing'||gameState==='paused'?clamp((player.y-4700)/7500,0,1):0;
+}
+function playerVisibilityRadius(depth){return Math.min(1240,Math.max(425+depth*110,player.size*3.3));}
 function drawDepthVisibility(time){
- if(gameState!=='playing'&&gameState!=='paused')return;
- var depth=clamp((player.y-4700)/7500,0,1);if(depth<=0)return;
+ var depth=depthVisibilityAmount();if(depth<=0)return;
  var w=Math.ceil(W*.5),h=Math.ceil(H*.5);if(depthMask.width!==w||depthMask.height!==h){depthMask.width=w;depthMask.height=h;}
- var g=depthCtx;g.globalCompositeOperation='source-over';g.clearRect(0,0,w,h);g.fillStyle='rgba(1,7,18,'+(.84*depth)+')';g.fillRect(0,0,w,h);g.globalCompositeOperation='destination-out';
+ var g=depthCtx;g.globalAlpha=1;g.globalCompositeOperation='source-over';g.clearRect(0,0,w,h);
+ // Build all baseline darkness first. Lamps remove darkness at their own
+ // world locations, including from the edge vignette, not just at the fish.
+ g.fillStyle='rgba(2,8,20,'+(.73*depth)+')';g.fillRect(0,0,w,h);
+ if(qLevel>0&&SP.vignette){g.globalAlpha=lerp(1,.46,depth);g.drawImage(SP.vignette,0,0,w,h);g.globalAlpha=1;}
+ g.globalCompositeOperation='destination-out';
  function light(x,y,r,strength){var sx=((x-cam.x)*cam.z+W/2)*.5,sy=((y-cam.y)*cam.z+H/2)*.5,sr=r*cam.z*.5;if(sx+sr<0||sx-sr>w||sy+sr<0||sy-sr>h)return;var q=g.createRadialGradient(sx,sy,sr*.18,sx,sy,sr);q.addColorStop(0,'rgba(0,0,0,'+strength+')');q.addColorStop(.55,'rgba(0,0,0,'+(strength*.65)+')');q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(sx-sr,sy-sr,sr*2,sr*2);}
- light(player.x,player.y,Math.max(290,player.size*2.8),.93);
+ light(player.x,player.y,playerVisibilityRadius(depth),.94);
  for(var i=0;i<fishes.length;i++){var f=fishes[i];if(f.dead)continue;if(f.spec.shape==='angler'){var l=anglerLamp(f);light(l.x,l.y,240+f.size*2,.98);}else if(f.spec.abyssKind==='angel')light(f.x,f.y,140,.72);else if(f.spec===glowCopepodSpec)light(f.x,f.y,70,.45);else if(f.spec===combJellySpec)light(f.x,f.y,90,.35);}
  if(window.RUIN_LIGHTS)RUIN_LIGHTS.forEach(p=>light(p.x,p.y,p.r,.55));
  if(window.visitCalderaLight)visitCalderaLight(light);
+ if(window.drawFluoriteDepthLight)drawFluoriteDepthLight(g);
  g.globalCompositeOperation='source-over';ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.drawImage(depthMask,0,0,W,H);ctx.restore();
 }
 // Species-specific anatomy: tapered caudal peduncle, swept pectoral fins and bill.
