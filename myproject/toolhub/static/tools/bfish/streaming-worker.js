@@ -260,16 +260,17 @@ return c;
 }
 
 function fillRockRows(r,im,from,to){
- var tint=r.tint||RK_TINT[r.z],tintBuffer=[0,0,0];
+ var tint=r.tint||RK_TINT[r.z],tintBuffer=[0,0,0],hard=r.ice||r.mine,
+     texel=Math.max(r.w/im.width,r.h/im.height),edgeAA=texel*(hard?.78:1);
  for(var y=from;y<to;y++)for(var x=0;x<im.width;x++){
   var px=r.ox+(x+.5)*r.w/im.width,py=r.oy+(y+.5)*r.h/im.height,d=rkField(r,px,py),i=(y*im.width+x)*4;
-  if(d>Math.max(r.w/im.width,r.h/im.height))continue;
+  if(d>texel)continue;
   var wx=px+r.ax,wy=py+r.ay,lightD=terrainLightDistance(r,px,py,d),
       tint=geologyTint(r,wx,wy,tintBuffer),shade=geologyFaceLight(r,wx,wy,lightD);
-  var rim=1+.20*Math.exp(Math.min(lightD,0)/14);
+  var rim=1+(hard?.16:.20)*Math.exp(Math.min(lightD,0)/(hard?9:14));
 
   im.data[i]=tint[0]*shade*rim;im.data[i+1]=tint[1]*shade*rim;im.data[i+2]=tint[2]*shade*rim;
-  im.data[i+3]=clamp(.5-d/Math.max(r.w/im.width,r.h/im.height),0,1)*255;
+  im.data[i+3]=clamp(.5-d/edgeAA,0,1)*255;
  }
 }
 
