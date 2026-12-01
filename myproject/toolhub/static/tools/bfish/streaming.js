@@ -2,7 +2,7 @@
 'use strict';
 var STREAM_CHUNK=2048;
 var STREAM={worker:null,busy:null,disabled:false,job:0,resident:0,maxBytes:(navigator.deviceMemory&&navigator.deviceMemory<=2?32:window.innerWidth<700?64:96)*1024*1024,loaded:0,evicted:0,failed:0,fallback:null,frame:0,nextScan:0,scanCount:0,lastScan:null,entries:null};
-var streamWorkerURL=new URL('streaming-worker.js?v=6.42',document.currentScript.src).href;
+var streamWorkerURL=new URL('streaming-worker.js?v=6.43',document.currentScript.src).href;
 var originalRockBake=rkBake;
 function rockBounds(r){
  var x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
@@ -18,16 +18,17 @@ function rockPixels(r,width,height){
  fillRockRows(r,im,0,im.height);g.putImageData(im,0,0);return c;
 }
 function fillRockRows(r,im,from,to){
- var tint=r.tint||RK_TINT[r.z],tintBuffer=[0,0,0];
+ var tint=r.tint||RK_TINT[r.z],tintBuffer=[0,0,0],hard=r.ice||r.mine,
+     texel=Math.max(r.w/im.width,r.h/im.height),edgeAA=texel*(hard?.78:1);
  for(var y=from;y<to;y++)for(var x=0;x<im.width;x++){
   var px=r.ox+(x+.5)*r.w/im.width,py=r.oy+(y+.5)*r.h/im.height,d=rkField(r,px,py),i=(y*im.width+x)*4;
-  if(d>Math.max(r.w/im.width,r.h/im.height))continue;
+  if(d>texel)continue;
   var wx=px+r.ax,wy=py+r.ay,lightD=terrainLightDistance(r,px,py,d),
       tint=geologyTint(r,wx,wy,tintBuffer),shade=geologyFaceLight(r,wx,wy,lightD);
-  var rim=1+.20*Math.exp(Math.min(lightD,0)/14);
+  var rim=1+(hard?.16:.20)*Math.exp(Math.min(lightD,0)/(hard?9:14));
 
   im.data[i]=tint[0]*shade*rim;im.data[i+1]=tint[1]*shade*rim;im.data[i+2]=tint[2]*shade*rim;
-  im.data[i+3]=clamp(.5-d/Math.max(r.w/im.width,r.h/im.height),0,1)*255;
+  im.data[i+3]=clamp(.5-d/edgeAA,0,1)*255;
  }
 }
 rkBake=function(r){
@@ -73,10 +74,10 @@ function evictStreamEntry(e){
 }
 // Sample the complete preview under the tile clip and retain it along a
 // streamed tile's edges. Both paths use the same world-to-preview transform.
-var rockTileFeatherMask=null,rockTileScratch=null;
-function terrainTileMask(){
- if(rockTileFeatherMask)return rockTileFeatherMask;
- var side=128,fade=10,c=newCanvas(side,side),g=c.getContext('2d');
+var rockTileFeatherMasks=[],rockTileScratch=null;
+function terrainTileMask(hard){
+ var kind=hard?1:0;if(rockTileFeatherMasks[kind])return rockTileFeatherMasks[kind];
+ var side=128,fade=hard?5:10,c=newCanvas(side,side),g=c.getContext('2d');
  for(var axis=0;axis<2;axis++){
   var gr=g.createLinearGradient(0,0,axis?0:side,axis?side:0);
   gr.addColorStop(0,'#0000');gr.addColorStop(.012,'#0000');
@@ -85,12 +86,12 @@ function terrainTileMask(){
   g.globalCompositeOperation=axis?'destination-in':'source-over';
   g.fillStyle=gr;g.fillRect(0,0,side,side);
  }
- rockTileFeatherMask=c;return c;
+ rockTileFeatherMasks[kind]=c;return c;
 }
 function featherStreamedRock(e,texture){
  var rock=e.parentRock;
  if(!rock||!rock.preview||rock.preview.width<=2)return texture;
- var w=texture.width,h=texture.height,out=newCanvas(w,h),g=out.getContext('2d'),mask=terrainTileMask();
+ var w=texture.width,h=texture.height,out=newCanvas(w,h),g=out.getContext('2d'),mask=terrainTileMask(rock.ice||rock.mine);
  // Clip is the output bounds, not a cropped source region that clamps interpolation.
  g.drawImage(rock.preview,(rock.ox-e.ox)*w/e.w,(rock.oy-e.oy)*h/e.h,rock.w*w/e.w,rock.h*h/e.h);
  g.globalCompositeOperation='destination-out';g.drawImage(mask,0,0,w,h);
@@ -215,7 +216,8 @@ async function finishBootTerrain(){
  buildTerrainLightingNeighbors();
  var deadline=performance.now()+7;
  for(var r of RK_list){
-  var scale=Math.min(.35,768/Math.max(r.w,r.h)),
+  var authoredLip=r.mine||r.name==='冰冠主冰盖',
+      scale=Math.min(.35,(authoredLip?1152:768)/Math.max(r.w,r.h)),
       c=newCanvas(Math.max(8,Math.ceil(r.w*scale)),Math.max(8,Math.ceil(r.h*scale))),
       g=c.getContext('2d'),im=g.createImageData(c.width,c.height);
   // Do as much useful work as a short time slice allows. Yielding every four
