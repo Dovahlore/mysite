@@ -1,6 +1,7 @@
 /* Authored cavern back walls and rooted ceiling life. */
-var AIR_WALL_ART=null,AIR_WALL_RECT=null,ICE_CAVERN=null,ICE_AIR={x:23900,y:170,r:270,rx:560,ry:1000,waterline:155},CEILING_DECORS=[];
+var ICE_CAVERN=null,ICE_AIR={x:23900,y:170,r:270,rx:560,ry:1000,waterline:155},CEILING_DECORS=[];
 var NATURAL_CAVERN_REARS=[];
+var AUTHORED_CAVERN_REARS=[];
 // Only hand-authored cavities register a rear. Never infer this from all
 // carved pixels, an enclosing rectangle, the discovery system or labels.
 function addCavernRearPaths(rock,paths){
@@ -17,7 +18,7 @@ function addCavernRearCuts(rock,count){
  addCavernRearPaths(rock,paths);
 }
 async function bakeNaturalCavernRear(r){
- var margin=36,grid=448,pieces=[],cells=new Map(),
+ var margin=52,grid=448,pieces=[],cells=new Map(),
      left=r.wx1,right=r.wx0,top=r.wy1,bottom=r.wy0;
  for(var spec of r.cavernRearPaths)for(var i=0;i<Math.max(1,spec.p.length-1);i++){
   var a=spec.p[i],b=spec.p[i+1]||a,pad=spec.r+margin;
@@ -50,7 +51,7 @@ async function bakeNaturalCavernRear(r){
    if(depth<=0)continue;
    var inward=-rkField(base,wx-r.ax,wy-r.ay);
    if(inward<=5)continue;
-   var lip=oceanEase(5,Math.min(230,110+depth),inward),alpha=lip*oceanEase(0,85,depth)*.965;
+   var lip=oceanEase(6,Math.min(118,62+depth),inward),alpha=lip*oceanEase(0,36,depth);
    var bed=wy*.018+wx*.0018+Math.sin(wx*.0033)*1.65+Math.sin(wx*.008)*.37,
        vein=Math.sin(bed*(r.ice?1.98:2.52)+Math.sin(wx*.021)),
        slope=Math.sin(bed*.71)*.018+Math.sin(bed)*.028+vein*.014,
@@ -58,7 +59,7 @@ async function bakeNaturalCavernRear(r){
        tone=geologyTint(r,wx,wy,tint),light=(r.ice?.44:.415)+slope+seam+.075*(1-lip),
        i=4*(y*c.width+x);
    if(r.ice){
-    // Large, slanted translucent prisms. Keep fracture detail cool and
+    // Large, slanted prisms on a solid ice background. Keep fracture detail cool and
     // subtler than the foreground ice lip, so it doesn't look collidable.
     var u=(wx+wy*.63)/320,v=(wy-wx*.17)/240,col=Math.floor(u),row=Math.floor(v);
     var fu=u-col,fv=v-row,diag=fu+fv,face=diag<1?0:1,seed=Math.sin(col*5.31+row*7.71+face*1.69);
@@ -87,7 +88,7 @@ async function bakeNaturalCavernRear(r){
         algae=foliation*oceanEase(.26,.95,Math.sin(wy*.0103+wx*.0039));
     im.data[i]+=foliation*4;im.data[i+1]+=foliation*8+algae*15;im.data[i+2]+=foliation*9+algae*13;
    }
-   im.data[i+3]=Math.round(255*alpha*(r.ice?.96:1));valid=true;
+   im.data[i+3]=Math.round(255*alpha);valid=true;
   }
  }
  if(valid){g.putImageData(im,0,0);NATURAL_CAVERN_REARS.push({name:r.name,left,top,right,bottom,c});}
@@ -96,6 +97,43 @@ function drawNaturalCavernRears(l,t,right,bottom){
  for(var p of NATURAL_CAVERN_REARS)if(p.left<right&&p.right>l&&p.top<bottom&&p.bottom>t)
   ctx.drawImage(p.c,p.left,p.top,p.right-p.left,p.bottom-p.top);
 }
+// The ice-cap and mine reuse the actual carve field, not a radial gradient
+// or a room's decorative outline. Extend beneath the lip so antialiasing and
+// streamed terrain LOD cannot reveal a strip of open water at a join.
+async function bakeAuthoredCavernRear(r,area,theme){
+ var left=Math.max(r.wx0,area.x0),right=Math.min(r.wx1,area.x1);
+ var top=Math.max(r.wy0,area.y0),bottom=Math.min(r.wy1,area.y1);
+ var w=right-left,h=bottom-top;if(w<=0||h<=0)return;
+ var step=Math.max(4,Math.sqrt(w*h/275000)),c=newCanvas(Math.ceil(w/step),Math.ceil(h/step)),
+     g=c.getContext('2d'),im=g.createImageData(c.width,c.height),
+     base=Object.assign({},r,{caves:[],rectCuts:[]}),ice=theme==='ice-cap',deadline=performance.now()+8;
+ for(var y=0;y<c.height;y++){
+  if(performance.now()>=deadline){await bootYield();deadline=performance.now()+8;}
+  for(var x=0;x<c.width;x++){
+   var wx=left+(x+.5)*w/c.width,wy=top+(y+.5)*h/c.height;
+   var inward=-rkField(base,wx-r.ax,wy-r.ay);
+   if(inward<=3)continue; // A real entrance opens to water outside the original solid.
+   var carved=rkField(r,wx-r.ax,wy-r.ay);
+   if(carved<=-45)continue;
+   var lip=oceanEase(3,ice?61:82,inward),mask=oceanEase(-45,-18,carved);
+   var phase=wy*(ice?.026:.021)+wx*.004+Math.sin(wx*.010)*1.15,
+       stratum=Math.sin(phase),grain=Math.sin(wx*.093+wy*.112)*Math.sin(wx*.072-wy*.083),
+       seam=(1-oceanEase(.034,.145,Math.abs(Math.sin(wx*(ice?.015:.009)-wy*.012+Math.sin(wy*.016)*.6)))),
+       tone=stratum*5+grain*2.4+seam*(ice?12:7),i=4*(y*c.width+x);
+   if(ice){
+    var cellX=Math.floor((wx+wy*.58)/171),cellY=Math.floor((wy-wx*.16)/148),
+        facet=Math.sin(cellX*5.8+cellY*7.6)*5.6;
+    im.data[i]=57+tone*.62+facet;im.data[i+1]=101+tone+facet;im.data[i+2]=128+tone+facet;
+   }else{
+    var ore=seam*oceanEase(.38,.83,Math.sin(wx*.019+wy*.017));
+    im.data[i]=45+tone+ore*8;im.data[i+1]=49+tone+ore*19;im.data[i+2]=51+tone+ore*19;
+   }
+   im.data[i+3]=Math.round(255*mask*lip);
+  }
+ }
+ g.putImageData(im,0,0);AUTHORED_CAVERN_REARS.push({left,top,right,bottom,c,theme});
+}
+
 var terrainBeforeCaverns=RK_init;RK_init=function(){var oldDen=DEN_DEFS.findIndex(d=>d.id==='ice-secret');if(oldDen>=0)DEN_DEFS.splice(oldDen,1);terrainBeforeCaverns();var cap=RK_list.find(r=>r.name==='冰冠主冰盖');if(cap){carvePath(cap,[[23580,145],[23700,115],[23800,165],[23920,110],[24020,140],[24140,105],[24280,180]],75);carvePath(cap,[[23600,260],[23780,280],[23960,250],[24100,300],[24250,250]],100);[[23680,135,23680,260],[23920,110,23920,250],[24130,120,24130,290]].forEach(p=>carvePath(cap,[[p[0],p[1]],[p[2],p[3]]],90));carvePath(cap,[[23900,1260],[23960,760],[23830,480],[23940,310]],135);cap.airPocket=ICE_AIR;rkBake(cap);}
  ICE_CAVERN={name:'冰海淹没冰洞',ax:25500,ay:2600,blobs:[-450,-1000,520,350,-820,590],boxes:[0,0,1390,840,240],caves:[],k:90,z:3,tint:[133,184,205],ice:true,hang:false};carvePath(ICE_CAVERN,[[23800,2600],[24450,2670],[24800,2500],[25200,2680],[25850,2640],[26350,2780],[27000,2600]],210);carvePath(ICE_CAVERN,[[24600,2600],[24800,2100],[25350,1940],[26000,2090],[26550,2250]],175);carvePath(ICE_CAVERN,[[24900,2500],[25100,2230],[25500,2340],[25850,2110]],200);carvePath(ICE_CAVERN,[[24800,2700],[25000,3100],[25500,3220],[26100,3020],[26400,2780]],180);carvePath(ICE_CAVERN,[[25500,3200],[25600,3700]],190);carvePath(ICE_CAVERN,[[23600,1800],[24200,1830],[24500,1800],[24800,2100]],210);carvePath(ICE_CAVERN,[[26100,3020],[26280,3070],[26320,3270],[26540,3250]],95);carvePath(ICE_CAVERN,[[26460,3260],[26600,3210],[26710,3270]],125);addCavernRearCuts(ICE_CAVERN,ICE_CAVERN.caves.length);rkBake(ICE_CAVERN);RK_list.push(ICE_CAVERN);DEN_DEFS.push({id:'ice-secret',name:'冰下隐湾',x:26570,y:3250,entry:[26100,3020],r:145,min:34,size:28,iceDen:true,rock:ICE_CAVERN});var lower=RK_list.find(r=>r.name==='冰下多层洞窟');if(lower){carvePath(lower,[[26100,3020],[26280,3070],[26320,3270],[26540,3250]],95);carvePath(lower,[[26460,3260],[26600,3210],[26710,3270]],125);carvePath(lower,[[25500,3200],[25600,3750],[25600,4250],[25000,4800]],210);rkBake(lower);}
 };
@@ -107,9 +145,11 @@ function decorateCavernRear(r,l,t,right,bottom){}
 function drawCavernRearWalls(){
  var l=cam.x-W/(2*cam.z)-100,right=cam.x+W/(2*cam.z)+100,t=cam.y-H/(2*cam.z)-100,b=cam.y+H/(2*cam.z)+100;
  ctx.save();drawNaturalCavernRears(l,t,right,b);drawShaftRears(l,t,right,b);
+ for(var p of AUTHORED_CAVERN_REARS)if(p.left<right&&p.right>l&&p.top<b&&p.bottom>t)
+  ctx.drawImage(p.c,p.left,p.top,p.right-p.left,p.bottom-p.top);
  for(var r of RK_list){
   if(r.wx1<l||r.wx0>right||r.wy1<t||r.wy0>b)continue;
-  var rooms=r===LOST_REALMS.temple?LOST_REALMS.rooms.slice(0,6):r===LOST_REALMS.mine?LOST_REALMS.mineRooms.slice(0,3):null;
+  var rooms=r===LOST_REALMS.temple?LOST_REALMS.rooms.slice(0,6):r===LOST_REALMS.mine?LOST_REALMS.mineRooms:null;
   if(!rooms)continue;
   var visible=rooms.filter(q=>q[0]+q[2]>l&&q[0]-q[2]<right&&q[1]+q[3]>t&&q[1]-q[3]<b);
   if(!visible.length)continue;
@@ -117,19 +157,17 @@ function drawCavernRearWalls(){
   for(var q of visible)ctx.roundRect(q[0]-q[2],q[1]-q[3],q[2]*2,q[3]*2,q[4]||36);
   ctx.clip();decorateCavernRear(r,l,t,right,b);ctx.restore();
  }
- if(AIR_WALL_ART&&AIR_WALL_RECT.x<right&&AIR_WALL_RECT.x+AIR_WALL_RECT.w>l&&AIR_WALL_RECT.y<b&&AIR_WALL_RECT.y+AIR_WALL_RECT.h>t)
-  ctx.drawImage(AIR_WALL_ART,AIR_WALL_RECT.x,AIR_WALL_RECT.y,AIR_WALL_RECT.w,AIR_WALL_RECT.h);
  ctx.restore();
 }
 var reliefBeforeCaverns=drawOceanRelief;drawOceanRelief=function(time){reliefBeforeCaverns(time);drawCavernRearWalls();};
 function paintCeilingCluster(g,kind){if(kind==='rock'||kind==='ice'){g.fillStyle=kind==='ice'?'#a4d0df':'#546875';g.strokeStyle=kind==='ice'?'#d8edf1':'#879b9f';g.lineWidth=1;for(var i=0;i<5;i++){var x=17+i*21,len=35+(i*31)%85;g.beginPath();g.moveTo(x-13,1);g.lineTo(x+14,2);g.lineTo(x+8,len*.6);g.lineTo(x-2,len);g.lineTo(x-10,len*.45);g.closePath();g.fill();g.stroke();g.strokeStyle=kind==='ice'?'#e2f4f5aa':'#b2c0b744';g.beginPath();g.moveTo(x-2,3);g.lineTo(x-2,len-5);g.stroke();}}else{g.save();g.translate(0,160);g.scale(1,-1);if(kind==='warm')paintBranchCoral(g,19,true,false);else if(kind==='cold')paintColdCoral(g,23);else if(kind==='sponge')paintGlassSponge(g,25);else paintAnemone(g,8);g.restore();}}
 var bakeBeforeCaverns=bakeBackgrounds;bakeBackgrounds=async function(){await bakeBeforeCaverns();await bootYield();NATURAL_CAVERN_REARS.length=0;for(var r of RK_list)if(r.cavernRearPaths)await bakeNaturalCavernRear(r);CEILING_DECORS=[];var assets={};[['rock','顶壁倒挂岩簇','shelf'],['warm','浅海垂枝珊瑚','shallow'],['cold','冷水垂生珊瑚','deep'],['sponge','悬挂玻璃海绵','deep'],['anemone','顶壁海葵','shelf'],['ice','冰洞冰锥','ice']].forEach(function(d){var c=decorCanvas(72,108,g=>paintCeilingCluster(g,d[0]));assets[d[0]]=c;DECOR_CATALOGUE.push({name:d[1],kind:'倒挂装饰',zone:d[2],region:'岩体下表面',canvas:c,width:72,height:108,note:'根部固定在实际顶壁轮廓 · 向下延伸'});});
  RK_list.forEach(function(r,ri){if(r.ship||r.seamJoin||r.iceberg||r.w<800)return;for(var x=r.wx0+140,col=0;x<r.wx1-120;x+=560,col++){var previous=rkField(r,x-r.ax,r.wy0-r.ay),last=-1000;for(var y=Math.max(80,r.wy0+90);y<Math.min(CONF.WORLD_H-100,r.wy1);y+=90){var d=rkField(r,x-r.ax,y-r.ay);if(previous<0&&d>=0&&y-last>250){var lo=y-90,hi=y;for(var k=0;k<9;k++){var mid=(lo+hi)/2;if(rkField(r,x-r.ax,mid-r.ay)<0)lo=mid;else hi=mid;}if(!rkInside(x,hi+28,10)){var kind=(r.ice||isInsideIceCave(x,hi))?'ice':y<3900?['warm','rock','anemone'][(col+ri)%3]:['cold','sponge','rock','anemone'][(col+ri)%4];CEILING_DECORS.push({surfaceRef:r,x:x,y:hi-3,sprite:assets[kind],w:55+(col%3)*17,h:75+(col%4)*25});last=y;}}previous=d;}}});
- var cap=RK_list.find(r=>r.name==='冰冠主冰盖'),airCrop=Object.assign({},cap,{ox:ICE_AIR.x-cap.ax-520,oy:-160,w:1040,h:920});AIR_WALL_ART=cavernRearPixels(airCrop,832,736);
- var ag=AIR_WALL_ART.getContext('2d');ag.save();ag.scale(832,736);
- ag.globalCompositeOperation='destination-in';var mask=ag.createRadialGradient(.5,.42,.2,.5,.42,.48);
- mask.addColorStop(0,'#000');mask.addColorStop(1,'transparent');ag.fillStyle=mask;ag.fillRect(0,0,1,1);ag.restore();
- AIR_WALL_RECT={x:cap.ax+airCrop.ox,y:cap.ay+airCrop.oy,w:airCrop.w,h:airCrop.h};
+ AUTHORED_CAVERN_REARS.length=0;
+ var cap=RK_list.find(r=>r.name==='冰冠主冰盖');
+ if(cap)await bakeAuthoredCavernRear(cap,{x0:23390,x1:24460,y0:-45,y1:1140},'ice-cap');
+ var mine=LOST_REALMS.mine;
+ if(mine)await bakeAuthoredCavernRear(mine,{x0:mine.wx0,x1:mine.wx1,y0:mine.wy0,y1:mine.wy1},'mine');
  [['淹没冰洞后壁与通道',ICE_CAVERN],['冰盖空气夹层',Object.assign({},RK_list.find(r=>r.name==='冰冠主冰盖'),{ox:ICE_AIR.x-23900-460,oy:-90,w:920,h:760})]].forEach(function(d){var r=d[1],c=caveSectionArt(r,555,Math.round(555*r.h/r.w));DECOR_CATALOGUE.push({name:d[0],kind:'洞穴剖面',zone:'ice',region:'冰冠海域',canvas:c,width:r.w,height:r.h,note:d[0].includes('空气')?'冰盖内有独立空气层与水面 · 下方水下通道进入':'真实冰体洞腔 · 左右入口与向下支路 · 后壁不透明'});});
 };
 var worldBeforeCeilings=drawExpeditionWorld;drawExpeditionWorld=function(time){worldBeforeCeilings(time);ctx.save();ctx.globalAlpha=1;for(var i=0;i<CEILING_DECORS.length;i++){var p=CEILING_DECORS[i];if(Math.abs(p.x-cam.x)>W/(2*cam.z)+100||p.y>cam.y+H/(2*cam.z)+50||p.y+p.h<cam.y-H/(2*cam.z)-50)continue;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.surfaceAngle||0);ctx.drawImage(p.sprite,-p.w/2,0,p.w,p.h);ctx.restore();}ctx.restore();};
