@@ -2,42 +2,57 @@
    The wide caldera and side lookout are scenery/terrain. The central jet
    and the tube use the existing volcano phase and damage envelopes. */
 var CALDERA={
- rock:null,lookout:[13370,13530],floor:13640,
- west:[[13080,13620],[13220,13590],[13310,13505],[13495,13465],[13660,13520],[13750,13605]],
- east:[[15525,13425],[15695,13380],[15790,13470],[15980,13540],[16140,13515],[16300,13600]],
- glow:null,soot:null
+ rock:null,lookout:[13430,13240],
+ galleries:[
+  {name:'西侧入山拱洞',p:[[11900,12740],[12450,12780],[12900,12930],[13190,13210],[13430,13240],[13775,13435],[14120,13472],[14700,13465]],r:180},
+  {name:'东侧坍塌破口',p:[[18160,13320],[17600,13240],[17050,13180],[16680,12950],[16140,12880],[15680,13055],[15170,13105],[14700,13025]],r:204}
+ ],
+ bands:[],glow:null,soot:null
 };
 var terrainBeforeCaldera=RK_init;
 RK_init=function(){
  terrainBeforeCaldera();
  var r=RK_list.find(q=>q.name==='深层火山');if(!r)return;
  CALDERA.rock=r;
- // Preserve the axial chimney and tube cuts already on this host. Rebuild
- // only its parent mass: a broken double rim over a broad lava shield, with
- // the east shoulder collapsed into a sequence of uneven flow terraces.
+ // Real volcanic shield: shallow cooling shelves buttress a broken cone.
+ // Centers are relative to the shifted magma chimney, not the camera.
  r.blobs=[
-  0,820,2100,-1140,330,960,1260,430,880,
-  -1670,-300,560,-1260,-665,650,-930,-1100,660,-690,-1500,605,-890,-1520,445,
-  590,-1220,710,880,-970,675,1360,-700,620,1790,-390,520
+  -2440,1790,1130,-1810,1450,1200,-740,1670,1500,650,1740,1550,1930,1500,1240,2530,1680,1080,
+  -1980,620,710,-1545,340,780,-1170,-85,725,-875,-720,645,-675,-1320,565,-625,-1620,445,
+  625,-1270,480,910,-940,560,1160,-550,635,1620,-65,670,2050,460,735
  ];
- r.boxes=[-1360,-410,530,225,155,1210,-430,540,245,136,1720,0,505,200,140];
- r.terrainWave=[59,.91];r.organic=19;r.k=78;r.tint=[93,61,59];
- // Quiet west rim pocket: a sheltered route overview, not another damage
- // zone. Its first segment opens to the exterior instead of a dead end.
- var arch={p:[[12460,13610],[12910,13525],[13370,13530],[13675,13595],[14060,13745]],r:210};
- carvePath(r,arch.p,arch.r);carveChamber(r,13370,13530,285);
- if(typeof addCavernRearPaths==='function')addCavernRearPaths(r,[arch,{p:[[13370,13530]],r:285}]);
- r.surfaceCache=null;r.rearUnderlay=null;rkBake(r);
- // Replace the old continuous tube roof with broad offset steppes so the
- // upper rim is actually visible from the approach. Its carved flow still
- // passes through the very same local tube, with no extra hazard strips.
+ r.boxes=[-1420,1190,1210,515,280,1490,1230,1350,515,330];r.terrainWave=[53,1.05];r.organic=22;r.k=99;r.tint=[89,64,65];
+ var basin=[{p:[[14700,11500],[14700,12200]],r:610},
+            {p:[[14700,12110],[14700,12610]],r:486},
+            {p:[[14700,12590],[14700,13040]],r:298},
+            {p:[[14700,12970],[14700,14900]],r:248}];
+ var chamber={p:[CALDERA.lookout],r:304};
+ // Leave original current + chimney lines, but reopen their clearance in
+ // the reprofiled shield and any older surrounding basalt and seam patches.
+ var lava=WORLD_ROUTES.find(q=>q.name==='熔岩顺流管'),shaft=WORLD_ROUTES.find(q=>q.name==='火山烟囱');
+ var routes=basin.concat(CALDERA.galleries,[chamber,{p:lava.points,r:248},{p:shaft.points,r:204}]);
+ rockBounds(r);
  var tube=RK_list.find(q=>q.name==='熔岩管外壳');
  if(tube){
-  tube.blobs=[-2540,385,520,-1020,460,510,930,420,580,2370,370,550];
-  tube.boxes=[-2140,294,1090,389,150,0,245,1150,450,167,2090,230,1100,406,186];
-  tube.terrainWave=[65,2];tube.organic=11;tube.tint=[79,52,53];
-  carvePath(tube,arch.p,arch.r);carveChamber(tube,13370,13530,285);
-  tube.surfaceCache=null;tube.rearUnderlay=null;rkBake(tube);
+  // Terraced lower flows support the cone without an artificial thin roof
+  // suspended over the horizontal current lane.
+  tube.blobs=[-2480,540,630,-1120,590,680,970,560,710,2350,540,660];
+  tube.boxes=[-1880,450,1280,455,195,1000,480,1560,430,218];
+  tube.terrainWave=[54,2.14];tube.tint=[78,58,63];rockBounds(tube);
+ }
+ for(var outcrop of RK_list){
+  if(outcrop.ship||outcrop.name==='第三层：深渊顶板'||outcrop.wx1<11700||outcrop.wx0>18390||outcrop.wy1<11900||outcrop.wy0>15200)continue;
+  if(outcrop!==r&&outcrop!==tube&&!outcrop.seamJoin&&!outcrop.name.includes('火山深部玄武基座'))continue;
+  for(var q of routes){
+   if(q.p.length===1){var pp=q.p[0];if(outcrop===r||outcrop===tube)carvePath(outcrop,[pp,pp],q.r);continue;}
+   carvePath(outcrop,q.p,q.r);
+  }
+  outcrop.surfaceCache=null;outcrop.rearUnderlay=null;rkBake(outcrop);
+ }
+ // A chamber's visible rear is real adjacent geology, never a silhouette
+ // drawn across open ocean. Leave the exterior of the crater unpainted.
+ if(typeof addCavernRearPaths==='function'){
+  addCavernRearPaths(r,basin.slice(2).concat(CALDERA.galleries,[chamber]));
  }
 };
 function calderaHalo(size,colors){
@@ -50,27 +65,19 @@ bakeBackgrounds=async function(){
  await bakeBeforeCaldera();await bootYield();
  CALDERA.glow=calderaHalo(256,[[0,'rgba(255,199,102,.95)'],[.12,'rgba(255,113,49,.81)'],[.44,'rgba(199,51,32,.39)'],[.74,'rgba(141,27,31,.14)'],[1,'rgba(117,27,31,0)']]);
  CALDERA.soot=calderaHalo(128,[[0,'rgba(17,15,26,.82)'],[.4,'rgba(25,20,25,.54)'],[1,'rgba(24,15,25,0)']]);
+ CALDERA.bands.length=0;
+ var rock=CALDERA.rock;
+ if(rock)for(var xx=12440;xx<=17460;xx+=210){
+  if(Math.abs(xx-VOLCANO.x)<440)continue;
+  var get=(x)=>surfaceBands(rock,x).find(y=>y>11800&&y<15200);
+  var yy=get(xx),x1=xx+60+Math.sin(xx)*19,y1=get(x1);
+  if(!Number.isFinite(yy)||!Number.isFinite(y1)||Math.abs(yy-y1)>68)continue;
+  if(rkField(rock,(xx+x1)*.5-rock.ax,(yy+y1)*.5+19-rock.ay)<0)CALDERA.bands.push([xx,yy+19,x1,y1+19]);
+ }
+
 };
 function calderaVisible(){
  return CALDERA.glow&&Math.abs(cam.x-VOLCANO.x)<W/(2*cam.z)+4050&&Math.abs(cam.y-13900)<H/(2*cam.z)+2780;
-}
-function drawCalderaMass(p,profile,top,bottom){
- p.beginPath();p.moveTo(profile[0][0],profile[0][1]);
- for(var j=1;j<profile.length;j++)p.lineTo(profile[j][0],profile[j][1]);
- p.lineTo(profile[profile.length-1][0],bottom);p.lineTo(profile[0][0],bottom);p.closePath();
- var shade=p.createLinearGradient(0,top,0,bottom);
- shade.addColorStop(0,'#432b32');shade.addColorStop(.27,'#291d29');shade.addColorStop(.67,'rgba(22,24,37,.78)');shade.addColorStop(1,'rgba(18,20,33,0)');p.fillStyle=shade;p.fill();
-}
-function drawCalderaFlow(p,points,intensity,t){
- p.save();p.lineJoin='round';p.lineCap='round';
- var thick=12+8*Math.sin(t*.7)*intensity;
- p.beginPath();p.moveTo(points[0][0],points[0][1]);
- for(var j=1;j<points.length;j++)p.lineTo(points[j][0],points[j][1]);
- p.strokeStyle='rgba(61,24,26,.9)';p.lineWidth=thick+27;p.stroke();
- p.strokeStyle='rgba(176,53,28,'+(.51+intensity*.25)+')';p.lineWidth=thick+6;p.stroke();
- p.strokeStyle='rgba(255,132,59,'+(.64+intensity*.23)+')';p.lineWidth=5.2;p.stroke();
- p.strokeStyle='rgba(255,216,142,'+(.35+intensity*.5)+')';p.lineWidth=2.1;
- p.setLineDash([29,51,8,43]);p.lineDashOffset=-t*50;p.stroke();p.restore();
 }
 function drawCalderaRelief(time){
  if(!calderaVisible())return;
@@ -78,19 +85,11 @@ function drawCalderaRelief(time){
      strength=phase.active?.93:phase.warning?.48+.32*(phase.phase/r.warning):.24,
      timePhase=survivalTime;
  p.save();
- // Two offset basalt amphitheatres frame the approach. Position locally
- // drifts with parallax without shifting with the frame or camera zoom.
- var offset=clamp((cam.x-x)*.065,-140,140);
- p.save();p.translate(offset,0);
- drawCalderaMass(p,[[11020,15100],[11700,14060],[12220,13980],[12670,13250],[13130,13000],[13620,12510],[13970,12780],[14330,13240],[14900,13500],[15350,13300],[15740,12890],[16120,13080],[16410,13600],[16930,13710],[17650,14500],[18780,15450]],12500,16200);
- drawCalderaFlow(p,CALDERA.west,strength,timePhase);
- drawCalderaFlow(p,CALDERA.east,strength,timePhase+.6);
- p.restore();
  p.globalCompositeOperation='screen';
- p.globalAlpha=.24+strength*.48;
- p.drawImage(CALDERA.glow,x-1900,y-630,3800,2600);
- p.globalAlpha=.52+strength*.34;
- p.drawImage(CALDERA.glow,x-540,y-110,1080,610);
+ p.globalAlpha=.12+strength*.29;
+ p.drawImage(CALDERA.glow,x-1300,y-620,2600,2060);
+ p.globalAlpha=.37+strength*.35;
+ p.drawImage(CALDERA.glow,x-405,y-100,810,630);
  // Through-lane stays readable in blue. Only the lower vent pocket pulses
  // along the existing y+990..1280 tube scald strip during pressure buildup.
  if(phase.warning||phase.active){
@@ -135,24 +134,22 @@ function visitCalderaLight(light){
   light(x+900,y+1120,690,.58*pressure);
  }
 }
-function drawCalderaPhaseGauge(p,strength,phase){
- // A no-text sequence of three physical-looking reflector beads on each
- // chimney lip: amber gathers upward, then the whole warning burns bright.
- for(var i=0;i<6;i++){
-  var x=VOLCANO.x+(i%2?1:-1)*(181+i*3),y=VOLCANO.y-907+Math.floor(i/2)*204,
-      lit=phase.active||phase.warning&&i/6<phase.phase/VOLCANO.warning;
-  p.save();p.translate(x,y);p.rotate((i%2?1:-1)*.4);
-  p.fillStyle='#20161c';p.beginPath();p.moveTo(-15,-29);p.lineTo(11,-18);p.lineTo(14,17);p.lineTo(-9,28);p.closePath();p.fill();
-  p.strokeStyle=lit?'#ffbf72':'#7d4d46';p.lineWidth=3.8;p.stroke();
-  if(lit){p.globalCompositeOperation='screen';p.globalAlpha=strength*.69;p.drawImage(CALDERA.glow,-48,-48,96,96);}
-  p.restore();
+function drawCalderaRim(time,phase){
+ // Short, discontinuous seams sunken into actual basalt surfaces. No line
+ // is drawn across a free-water span or through the navigable throat.
+ var p=ctx;p.save();p.lineCap='round';
+ for(var band of CALDERA.bands){
+  p.beginPath();p.moveTo(band[0],band[1]);p.lineTo(band[2],band[3]);
+  p.lineWidth=8;p.strokeStyle='#442a30';p.stroke();
+  p.lineWidth=phase.active?3.3:2.4;
+  p.strokeStyle='rgba(232,121,71,'+((phase.active?.46:.24)+.16*Math.sin(time*.9+band[0]))+')';p.stroke();
  }
+ p.restore();
 }
 var reliefBeforeCaldera=drawOceanRelief;
 drawOceanRelief=function(t){reliefBeforeCaldera(t);drawCalderaRelief(t);};
 var expeditionBeforeCaldera=drawExpeditionWorld;
 drawExpeditionWorld=function(t){
  expeditionBeforeCaldera(t);if(!calderaVisible())return;
- var phase=volcanoPhase(),strength=phase.active?.93:phase.warning?.54:.20;
- drawCalderaPhaseGauge(ctx,strength,phase,survivalTime);
+ drawCalderaRim(t,volcanoPhase());
 };
