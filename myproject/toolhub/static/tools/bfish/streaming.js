@@ -33,7 +33,6 @@ function fillRockRows(r,im,from,to){
 }
 rkBake=function(r){
  rockBounds(r);
- var scale=Math.min(.35,768/Math.max(r.w,r.h));
  r.preview=newCanvas(2,2);
  r.spr=r.preview;r.streamBytes=0;r.streamTouch=0;r.streamPending=false;
 };
@@ -46,17 +45,55 @@ function makeSeabedPreview(x,w){
  var gr=g.createLinearGradient(0,0,0,FSTRIP_H);gr.addColorStop(0,color);gr.addColorStop(1,'#08121e');g.fillStyle=gr;g.fill();return c;
 }
 var terrainTiles=[];
+// Only the uncut outer shell can prove a tile empty from one center
+// sample. Warps invalidate the usual 1-Lipschitz SDF bound; account for
+// their maximum point-to-point displacement. The cave field is never used
+// to discard visible walls or thin roof lips.
+function safeRockTileOutside(r,hull,t){
+ var cover=Math.hypot(t.w,t.h)/2,warp=(r.organic||0)*2*Math.SQRT2+
+     (r.terrainWave?Math.abs(r.terrainWave[0])*2.6:0);
+ if(rkField(hull,t.ox+t.w*.5,t.oy+t.h*.5)>cover+warp+22)return true;
+ // Large chambers still shouldn't occupy the cache. A single convex cut
+ // whose eroded SDF contains all four corners proves the whole tile water.
+ var corners=[[t.ox,t.oy],[t.ox+t.w,t.oy],[t.ox,t.oy+t.h],[t.ox+t.w,t.oy+t.h]],
+     rect=r.rectCuts||[],cv=r.caves,rectSafety=(r.organic||0)*Math.SQRT2+22,
+     tubeSafety=rectSafety+(r.ship?0:33);
+ for(var i=0;i<rect.length;i+=5){
+  if(Math.min(rect[i+2],rect[i+3])<Math.min(t.w,t.h)*.5+rectSafety)continue;
+  if(corners.every(p=>{
+   var qx=Math.abs(p[0]-rect[i])-rect[i+2]+rect[i+4],
+       qy=Math.abs(p[1]-rect[i+1])-rect[i+3]+rect[i+4];
+   return Math.hypot(Math.max(qx,0),Math.max(qy,0))+Math.min(Math.max(qx,qy),0)-rect[i+4]<-rectSafety;
+  }))return true;
+ }
+ for(var i=0;i<cv.length;i+=5){
+  var rr=cv[i+4]-tubeSafety,dx=cv[i+2]-cv[i],dy=cv[i+3]-cv[i+1],len2=dx*dx+dy*dy;
+  if(rr<Math.min(t.w,t.h)*.5||len2<1)continue;
+  if(corners.every(p=>{
+   var a=p[0]-cv[i],b=p[1]-cv[i+1],u=clamp((a*dx+b*dy)/(len2+.001),0,1);
+   return (a-u*dx)*(a-u*dx)+(b-u*dy)*(b-u*dy)<rr*rr;
+  }))return true;
+ }
+ return false;
+}
+function rockOverviewScale(r){
+ var span=Math.max(r.w,r.h),short=Math.min(r.w,r.h);
+ // Retain roughly the same overview pixel budget for ordinary shapes but
+ // spend it on both axes of thin shelves. A 29k-wide shelf at a fixed 768px
+ // blurred every exposed lip across ~38 world units, even beside fine tiles.
+ var edge=r.mine||r.name==='冰冠主冰盖'?1152:768,
+     elongated=short>0?Math.min(1536,Math.sqrt(span/short*126000)):edge;
+ return Math.min(.35,Math.max(edge,elongated)/span);
+}
 function buildTerrainTiles(){
  terrainTiles=[];STREAM.entries=null;
  RK_list.forEach(function(r){
   if(r.w*r.h<1100000){r.textureScale=window.innerWidth<700?1:1.35;terrainTiles.push(r);return;}
-  r.tiles=[];
+  r.tiles=[];var hull=Object.assign({},r,{caves:[],rectCuts:[]});
   for(var y=0;y<r.h;y+=768)for(var x=0;x<r.w;x+=768){
    var t={ax:r.ax,ay:r.ay,blobs:r.blobs,boxes:r.boxes,tint:r.tint,organic:r.organic,fusionNeighbors:r.fusionNeighbors,ship:!!r.ship,ice:!!r.ice,terrainWave:r.terrainWave,caves:r.caves,rectCuts:r.rectCuts,temple:r.temple,mine:r.mine,k:r.k,glow:r.glow,z:r.z,ox:r.ox+x,oy:r.oy+y,w:Math.min(768,r.w-x),h:Math.min(768,r.h-y),wx0:r.wx0+x,wy0:r.wy0+y,tile:true,textureScale:window.innerWidth<700?1:1.35,streamBytes:0,streamPending:false,streamTouch:0,preview:null,spr:null};
    t.wx1=t.wx0+t.w;t.wy1=t.wy0+t.h;t.parentRock=r;
-   // Skip rectangles entirely outside a rock or wholly within a large cave.
-   var padding=Math.hypot(t.w,t.h)/2,centerDistance=rkField(r,t.ox+t.w/2,t.oy+t.h/2);
-   if(centerDistance>padding+10)continue;
+   if(safeRockTileOutside(r,hull,t))continue;
    terrainTiles.push(t);r.tiles.push(t);
   }
  });
@@ -77,7 +114,7 @@ function evictStreamEntry(e){
 var rockTileFeatherMasks=[],rockTileScratch=null;
 function terrainTileMask(hard){
  var kind=hard?1:0;if(rockTileFeatherMasks[kind])return rockTileFeatherMasks[kind];
- var side=128,fade=hard?5:10,c=newCanvas(side,side),g=c.getContext('2d');
+ var side=128,fade=hard?4:6,c=newCanvas(side,side),g=c.getContext('2d');
  for(var axis=0;axis<2;axis++){
   var gr=g.createLinearGradient(0,0,axis?0:side,axis?side:0);
   gr.addColorStop(0,'#0000');gr.addColorStop(.012,'#0000');
@@ -216,8 +253,7 @@ async function finishBootTerrain(){
  buildTerrainLightingNeighbors();
  var deadline=performance.now()+7;
  for(var r of RK_list){
-  var authoredLip=r.mine||r.name==='冰冠主冰盖',
-      scale=Math.min(.35,(authoredLip?1152:768)/Math.max(r.w,r.h)),
+  var scale=rockOverviewScale(r),
       c=newCanvas(Math.max(8,Math.ceil(r.w*scale)),Math.max(8,Math.ceil(r.h*scale))),
       g=c.getContext('2d'),im=g.createImageData(c.width,c.height);
   // Do as much useful work as a short time slice allows. Yielding every four
