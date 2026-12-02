@@ -106,7 +106,7 @@ async function bakeAuthoredCavernRear(r,area,theme){
  var w=right-left,h=bottom-top;if(w<=0||h<=0)return;
  var step=Math.max(4,Math.sqrt(w*h/275000)),c=newCanvas(Math.ceil(w/step),Math.ceil(h/step)),
      g=c.getContext('2d'),im=g.createImageData(c.width,c.height),
-     base=Object.assign({},r,{caves:[],rectCuts:[]}),ice=theme==='ice-cap',deadline=performance.now()+8;
+     base=Object.assign({},r,{caves:[],rectCuts:[]}),ice=theme==='ice-cap',coral=theme==='coral-shelf',deadline=performance.now()+8;
  for(var y=0;y<c.height;y++){
   if(performance.now()>=deadline){await bootYield();deadline=performance.now()+8;}
   for(var x=0;x<c.width;x++){
@@ -124,6 +124,11 @@ async function bakeAuthoredCavernRear(r,area,theme){
     var cellX=Math.floor((wx+wy*.58)/171),cellY=Math.floor((wy-wx*.16)/148),
         facet=Math.sin(cellX*5.8+cellY*7.6)*5.6;
     im.data[i]=57+tone*.62+facet;im.data[i+1]=101+tone+facet;im.data[i+2]=128+tone+facet;
+   }else if(coral){
+    // Faded warm coral limestone, distinct from both open teal water and
+    // the cool gray mine masonry immediately below it.
+    var fossil=(1-oceanEase(.054,.14,Math.abs(Math.sin(wx*.0161+wy*.024+Math.sin(wy*.0034)*2.9))));
+    im.data[i]=48+tone+fossil*9;im.data[i+1]=55+tone*.83+fossil*6;im.data[i+2]=56+tone*.78+fossil*3;
    }else{
     var ore=seam*oceanEase(.38,.83,Math.sin(wx*.019+wy*.017));
     im.data[i]=45+tone+ore*8;im.data[i+1]=49+tone+ore*19;im.data[i+2]=51+tone+ore*19;
@@ -168,6 +173,11 @@ var bakeBeforeCaverns=bakeBackgrounds;bakeBackgrounds=async function(){await bak
  if(cap)await bakeAuthoredCavernRear(cap,{x0:23390,x1:24460,y0:-45,y1:1140},'ice-cap');
  var mine=LOST_REALMS.mine;
  if(mine)await bakeAuthoredCavernRear(mine,{x0:mine.wx0,x1:mine.wx1,y0:mine.wy0,y1:mine.wy1},'mine');
+ // First-shelf hidden bay directly above the western mine: its blind
+ // spur, main lower bed and curved mouth are all real collision cuts.
+ // The carved-vs-solid mask leaves every genuine opening transparent.
+ var upperShelf=RK_list.find(r=>r.name==='第一层：珊瑚大陆架');
+ if(upperShelf)await bakeAuthoredCavernRear(upperShelf,{x0:2750,x1:5070,y0:2830,y1:4320},'coral-shelf');
  [['淹没冰洞后壁与通道',ICE_CAVERN],['冰盖空气夹层',Object.assign({},RK_list.find(r=>r.name==='冰冠主冰盖'),{ox:ICE_AIR.x-23900-460,oy:-90,w:920,h:760})]].forEach(function(d){var r=d[1],c=caveSectionArt(r,555,Math.round(555*r.h/r.w));DECOR_CATALOGUE.push({name:d[0],kind:'洞穴剖面',zone:'ice',region:'冰冠海域',canvas:c,width:r.w,height:r.h,note:d[0].includes('空气')?'冰盖内有独立空气层与水面 · 下方水下通道进入':'真实冰体洞腔 · 左右入口与向下支路 · 后壁不透明'});});
 };
 var worldBeforeCeilings=drawExpeditionWorld;drawExpeditionWorld=function(time){worldBeforeCeilings(time);ctx.save();ctx.globalAlpha=1;for(var i=0;i<CEILING_DECORS.length;i++){var p=CEILING_DECORS[i];if(Math.abs(p.x-cam.x)>W/(2*cam.z)+100||p.y>cam.y+H/(2*cam.z)+50||p.y+p.h<cam.y-H/(2*cam.z)-50)continue;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.surfaceAngle||0);ctx.drawImage(p.sprite,-p.w/2,0,p.w,p.h);ctx.restore();}ctx.restore();};
