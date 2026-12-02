@@ -4,14 +4,11 @@ function orcaBitePose(elapsed){
  var t=elapsed??.34, rising=clamp(t/.075,0,1), closing=clamp((t-.075)/.12,0,1);
  return {open:rising*(1-closing*closing*(3-2*closing)), swallow:Math.sin(Math.PI*clamp((t-.15)/.19,0,1))};
 }
-function paintOrcaMouth(g,skin,open){
- var depth=.31*open,tip=1.03-.055*open,bottom=.165+depth;
- g.fillStyle='#160f1a';g.strokeStyle='#7a9297';g.lineWidth=.012;
- g.beginPath();g.moveTo(.645,.104);g.quadraticCurveTo(.86,.13,1.025,.065);g.quadraticCurveTo(1.005,.17+depth*.45,tip,bottom);g.quadraticCurveTo(.88,bottom-.018,.645,.104);g.closePath();g.fill();g.stroke();
- g.fillStyle='#966f77';g.beginPath();g.moveTo(.763,.155+depth*.28);g.quadraticCurveTo(.87,.145+depth*.72,tip-.02,bottom-.024);g.quadraticCurveTo(.86,bottom-.022,.763,.155+depth*.28);g.fill();
- if(open>.24){g.fillStyle='#e6e3d6';for(var j=0;j<3;j++){var x=.83+j*.055,y=.107-j*.01;g.beginPath();g.moveTo(x-.011,y);g.lineTo(x+.012,y);g.lineTo(x+.004,y+.04*open);g.closePath();g.fill();}}
- g.fillStyle=skin;g.beginPath();g.moveTo(.645,.106);g.quadraticCurveTo(.80,.19+depth*.48,tip,bottom-.034);g.quadraticCurveTo(tip+.012,bottom+.045,.85,.24+depth*.85);g.quadraticCurveTo(.72,.22+depth*.46,.645,.106);g.closePath();g.fill();g.stroke();
- g.strokeStyle='#d1e0d9';g.lineWidth=.022;g.beginPath();g.moveTo(.78,.204+depth*.62);g.quadraticCurveTo(.89,bottom+.024,tip-.031,bottom+.003);g.stroke();
+// Animate the head's actual outer contour around a shared jaw hinge.
+// The recess between the lips is negative space, not a painted mouth decal.
+function orcaJawPoint(x,y,c,s){
+ var dx=x-.66,dy=y-.11;
+ return [.66+dx*c-dy*s,.11+dx*s+dy*c];
 }
 function paintOrca(g,s,phase,biteAge,power){
  g.save();g.scale(s,s);
@@ -19,10 +16,42 @@ function paintOrca(g,s,phase,biteAge,power){
 
  g.save();g.translate(-.91,.02);g.rotate(wag);g.fillStyle='#1a303e';g.beginPath();g.moveTo(.05,-.06);g.bezierCurveTo(-.15,-.12,-.28,-.3,-.53,-.3);g.quadraticCurveTo(-.48,-.1,-.29,.02);g.quadraticCurveTo(-.5,.13,-.55,.29);g.bezierCurveTo(-.28,.28,-.16,.1,.05,.08);g.closePath();g.fill();g.restore();
  g.fillStyle='#1a2c3a';g.strokeStyle='#728b97';g.lineWidth=.012;g.beginPath();g.moveTo(-.35,-.29);g.bezierCurveTo(-.24,-.55,-.17,-(.72+age*.35),-.04,-(.78+age*.35));g.quadraticCurveTo(.03,-.61,.22,-.34);g.closePath();g.fill();g.stroke();
- var skin=g.createLinearGradient(0,-.45,0,.48);skin.addColorStop(0,'#496374');skin.addColorStop(.3,'#172c3a');skin.addColorStop(.7,'#0e202b');skin.addColorStop(1,'#2c4754');g.fillStyle=skin;g.strokeStyle='#6e8b96';g.beginPath();g.moveTo(-1.01,.01);g.bezierCurveTo(-.62,-.13,-.69,-.38,-.21,-.42);g.bezierCurveTo(.29,-.48,.83,-.39,1.01,-.16);g.quadraticCurveTo(1.12,-.01,1.02,.16);g.bezierCurveTo(.8,.43,.12,.46,-.31,.28);g.quadraticCurveTo(-.7,.1,-1.01,.01);g.closePath();g.fill();g.stroke();
- g.fillStyle='#e5efea';g.beginPath();g.moveTo(1.03,.095);g.bezierCurveTo(.73,.1,.63,.29,.21,.26);g.bezierCurveTo(-.02,.23,-.13,.14,-.34,.13);g.quadraticCurveTo(-.24,.34,.04,.36);g.bezierCurveTo(.43,.45,.87,.37+.055*bite.swallow,1.03,.16);g.closePath();g.fill();g.fillStyle='#bccdcc';g.beginPath();g.ellipse(-.25,-.3,.21,.08,-.13,0,Math.PI*2);g.fill();
+ var skin=g.createLinearGradient(0,-.45,0,.48);skin.addColorStop(0,'#496374');skin.addColorStop(.3,'#172c3a');skin.addColorStop(.7,'#0e202b');skin.addColorStop(1,'#2c4754');
+ var open=bite.open,upperTilt=-.24*open,lowerTilt=.67*open,
+     uc=Math.cos(upperTilt),us=Math.sin(upperTilt),lc=Math.cos(lowerTilt),ls=Math.sin(lowerTilt);
+ var upperNose=orcaJawPoint(1.01,-.16,uc,us),upperCurve=orcaJawPoint(1.087,-.055,uc,us),
+     upperLip=orcaJawPoint(1.0611,.0598,uc,us),upperInside=orcaJawPoint(.86,.14,uc,us),
+     lowerLip=orcaJawPoint(1.0611,.0598,lc,ls),lowerInside=orcaJawPoint(.86,.14,lc,ls),
+     lowerCurve=orcaJawPoint(1.05,.109,lc,ls),chin=orcaJawPoint(1.02,.16,lc,ls),
+     throat=orcaJawPoint(.8,.43,lc,ls);
+ g.fillStyle=skin;g.strokeStyle='#6e8b96';g.beginPath();g.moveTo(-1.01,.01);
+ g.bezierCurveTo(-.62,-.13,-.69,-.38,-.21,-.42);
+ g.bezierCurveTo(.29,-.48,.83,-.39,...upperNose);
+ g.quadraticCurveTo(...upperCurve,...upperLip);
+ if(open>.001){
+  g.quadraticCurveTo(...upperInside,.66,.11);
+  g.quadraticCurveTo(...lowerInside,...lowerLip);
+ }
+ g.quadraticCurveTo(...lowerCurve,...chin);
+ g.bezierCurveTo(...throat,.12,.46,-.31,.28);
+ g.quadraticCurveTo(-.7,.1,-1.01,.01);g.closePath();g.fill();g.stroke();
+ // The white jaw and belly marking stay inside the moving silhouette.
+ g.save();g.clip();
+ var whiteTip=orcaJawPoint(1.03,.095,lc,ls),whiteFront=orcaJawPoint(.73,.1,lc,ls),
+     whiteChin=orcaJawPoint(1.03,.16,lc,ls),whiteThroat=orcaJawPoint(.87,.37+.055*bite.swallow,lc,ls);
+ g.fillStyle='#e5efea';g.beginPath();g.moveTo(...whiteTip);
+ g.bezierCurveTo(...whiteFront,.63,.29,.21,.26);
+ g.bezierCurveTo(-.02,.23,-.13,.14,-.34,.13);
+ g.quadraticCurveTo(-.24,.34,.04,.36);
+ g.bezierCurveTo(.43,.45,...whiteThroat,...whiteChin);g.closePath();g.fill();
+ if(open>.001){
+  g.strokeStyle='#b2c4c1';g.lineWidth=.018;g.beginPath();g.moveTo(.69,.122);
+  g.quadraticCurveTo(...lowerInside,...lowerLip);g.stroke();
+ }
+ g.restore();
+ g.fillStyle='#bccdcc';g.beginPath();g.ellipse(-.25,-.3,.21,.08,-.13,0,Math.PI*2);g.fill();
  g.fillStyle='#f0f6ec';g.beginPath();g.ellipse(.57,-.18,.19,.087,-.26,0,Math.PI*2);g.fill();g.fillStyle='#071722';g.beginPath();g.ellipse(.78,-.13,.032,.025,-.1,0,Math.PI*2);g.fill();g.fillStyle='#d6eff0';g.beginPath();g.arc(.79,-.14,.009,0,Math.PI*2);g.fill();
- g.fillStyle='#172e3c';g.strokeStyle='#73909a';g.beginPath();g.moveTo(.18,.15);g.bezierCurveTo(.18,.43,-.06,.76,-.32,.7);g.quadraticCurveTo(-.28,.41,-.12,.18);g.closePath();g.fill();g.stroke();g.strokeStyle='#071b27';g.lineWidth=.018;g.beginPath();g.moveTo(1.02,.07);g.quadraticCurveTo(.86,.14,.66,.11);g.stroke();if(bite.open>.014)paintOrcaMouth(g,skin,bite.open);g.strokeStyle='#b7d0d34d';g.lineWidth=.018;g.beginPath();g.moveTo(-.58,-.19);g.bezierCurveTo(-.28,-.4,.36,-.4,.74,-.26);g.stroke();g.restore();}
+ g.fillStyle='#172e3c';g.strokeStyle='#73909a';g.beginPath();g.moveTo(.18,.15);g.bezierCurveTo(.18,.43,-.06,.76,-.32,.7);g.quadraticCurveTo(-.28,.41,-.12,.18);g.closePath();g.fill();g.stroke();g.strokeStyle='#071b27';g.lineWidth=.018;if(open<=.001){g.beginPath();g.moveTo(1.02,.07);g.quadraticCurveTo(.86,.14,.66,.11);g.stroke();}g.strokeStyle='#b7d0d34d';g.lineWidth=.018;g.beginPath();g.moveTo(-.58,-.19);g.bezierCurveTo(-.28,-.4,.36,-.4,.74,-.26);g.stroke();g.restore();}
 PLAYER_SPEC={n:'虎鲸',shape:'orca',ry:.46,c1:'#1e3543',c2:'#edf5e9',c3:'#10232f',pat:'orca',tail:'flukes'};
 bakePlayerSprites=function(R){var c=newCanvas(720,520),g=c.getContext('2d');g.translate(360,300);paintOrca(g,200,0);return {body:c,tail:newCanvas(2,2),bakeR:256,tailAmp:.12,tailX:-.9,tailLen:1};};
 var spritesBeforeOrca=bakeAllSprites;bakeAllSprites=function(){spritesBeforeOrca();SP.playerGlow=makeGlowSprite(90,'rgba(114,200,211,.2)');};
