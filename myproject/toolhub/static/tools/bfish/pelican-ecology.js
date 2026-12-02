@@ -56,7 +56,7 @@ function updatePelican(f,dt){
  if(Math.abs(f.vx)>12&&f.birdState==='dive')f.birdDir=f.vx>0?1:-1;
  var desired=f.birdState==='dive'?Math.atan2(Math.max(0,f.vy),Math.max(28,Math.abs(f.vx))):f.birdState==='lift'?-.36:f.birdState==='bank'?-.18:0;
  f.angle=lerpAngle(f.angle,desired,1-Math.exp(-dt*9));
- if(dist2(player.x,player.y,f.x,f.y)<225**2&&fishCanSeePlayer(f))unlockGuideRecord('fish:'+pelicanSpec.n,pelicanSpec.n);
+ if(dist2(player.x,player.y,f.x,f.y)<225**2&&fishCanSeePlayer(f))observeGuideRecord('fish:'+pelicanSpec.n);
 }
 var beforePelicanFish=updateFish;
 updateFish=function(f,dt){if(f.spec===pelicanSpec){updatePelican(f,dt);return;}beforePelicanFish(f,dt);};

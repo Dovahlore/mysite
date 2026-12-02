@@ -165,7 +165,7 @@ function chooseHabitatSpecies(x,y,small){
  }return SPECIES[0];
 }
 function initHabitatFish(f,sp,x,y,size){
- f.spriteLeft=null;f.playerBiteReadyAt=0;
+ f.spriteLeft=null;f.playerBiteReadyAt=0;f.terrainTurnSide=0;f.terrainTurnHold=0;
  if(tierOf(sp)===3&&player.size>90)size*=Math.min(1.6,1+(player.size-90)/100);
  var angle=rand(-Math.PI,Math.PI);
  Object.assign(f,{specIdx:SPECIES.indexOf(sp),spec:sp,size:size,x:x,y:y,hx:x,hy:y,vx:0,vy:0,angle:angle,wanderA:angle,tailPhase:rand(0,6.28),hunger:rand(55,85),state:'wander',fleeTimer:0,lungeT:0,huntT:0,huntCd:rand(4,10),aggroTimer:0,aggroCd:4,turnTimer:0,turnInterval:rand(2,5),biome:zoneAt(x,y),dead:false,inflated:0,born:survivalTime,terrainSteer:null,rareDen:null});
@@ -185,17 +185,26 @@ spawnFish=function(){
   var f=fishPool.length?fishPool.pop():newFish();initHabitatFish(f,sp,x,y,size);fishes.push(f);return;
  }
 };
+var TERRAIN_STEER_OFFSETS=[.6,-.6,1.2,-1.2,1.9,-1.9,Math.PI];
 function steerAroundTerrain(f,dx,dy,dt){
- f.terrainSteer=null;if(dx*dx+dy*dy<.02)return;
+ f.terrainSteer=null;
+ f.terrainTurnHold=Math.max(0,(f.terrainTurnHold||0)-dt);
+ if(dx*dx+dy*dy<.02)return;
  var ahead=80+f.size*.55,margin=f.size*.36+12;
  if(!rkInside(f.x+dx*ahead,f.y+dy*ahead,margin))return;
- var a=Math.atan2(dy,dx),best=null,score=-Infinity;
- for(var i=0;i<7;i++){
-  var offset=[.6,-.6,1.2,-1.2,1.9,-1.9,Math.PI][i],angle=a+offset,x=Math.cos(angle),y=Math.sin(angle);
+ var a=Math.atan2(dy,dx),best=null,score=-Infinity,held=f.terrainTurnHold>0?f.terrainTurnSide:0;
+ for(var i=0;i<TERRAIN_STEER_OFFSETS.length;i++){
+  var offset=TERRAIN_STEER_OFFSETS[i],angle=a+offset,x=Math.cos(angle),y=Math.sin(angle);
   if(rkInside(f.x+x*ahead,f.y+y*ahead,margin))continue;
-  var value=Math.cos(offset)+.18*(x*Math.cos(f.angle)+y*Math.sin(f.angle));
-  if(value>score){score=value;best={x:x,y:y};}
- }if(best)f.terrainSteer=best;
+  var side=i===6?0:Math.sign(offset);
+  var value=Math.cos(offset)+.18*(x*Math.cos(f.angle)+y*Math.sin(f.angle))-(held&&side&&side!==held?.68:0);
+  if(value>score){score=value;best={x:x,y:y,side:side};}
+ }
+ if(best){
+  f.terrainSteer=best;
+  // Prefer a still-clear side through the same corner; never keep an invalid heading.
+  if(best.side){f.terrainTurnSide=best.side;f.terrainTurnHold=.34;}
+ }
 }
 // Gentle rare prey lives in hidden side chambers and never attacks the player.
 var dugongSpec={n:'儒艮',sMin:20,sMax:28,spd:32,ry:.55,shape:'oval',c1:'#b7c6c1',c2:'#e2e8d9',c3:'#758d89',pat:'none',tail:'round',bio:[0,0,0,0],rareDugong:true};

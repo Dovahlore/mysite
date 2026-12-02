@@ -48,7 +48,7 @@ updateFish=function(f,dt){
  f.turtlePhase=(u+step)%h.loop.length;
  var p=greenTurtlePoint(h,f.turtlePhase);f.x=p[0];f.y=p[1];
  f.angle=lerpAngle(f.angle,Math.atan2(ahead[1]-here[1],ahead[0]-here[0]),1-Math.exp(-dt*2.8));f.tailPhase+=dt*2.2;
- if(dist2(f.x,f.y,player.x,player.y)<230**2&&fishCanSeePlayer(f))unlockGuideRecord('fish:'+greenTurtleSpec.n,greenTurtleSpec.n);
+ if(dist2(f.x,f.y,player.x,player.y)<230**2&&fishCanSeePlayer(f))observeGuideRecord('fish:'+greenTurtleSpec.n);
 };
 function paintGreenTurtle(g,x,y,size,angle,phase){
  g.save();g.translate(x,y);g.scale(size,size);

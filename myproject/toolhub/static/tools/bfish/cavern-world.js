@@ -17,7 +17,7 @@ function addCavernRearCuts(rock,count){
  }
  addCavernRearPaths(rock,paths);
 }
-async function bakeNaturalCavernRear(r){
+async function bakeNaturalCavernRear(r,detail){
  var margin=52,grid=448,pieces=[],cells=new Map(),
      left=r.wx1,right=r.wx0,top=r.wy1,bottom=r.wy0;
  for(var spec of r.cavernRearPaths)for(var i=0;i<Math.max(1,spec.p.length-1);i++){
@@ -32,14 +32,16 @@ async function bakeNaturalCavernRear(r){
   }
  }
  if(!pieces.length)return;
- var w=right-left,h=bottom-top;
- // Complex galleries span many world units. Their distant textures are
- // intentionally low-frequency; cap each host's raster to ~0.9 MiB.
- var step=Math.max(7,Math.sqrt(w*h/220000)),c=newCanvas(Math.ceil(w/step),Math.ceil(h/step)),g=c.getContext('2d'),
+ if(detail){left=Math.max(left,detail.x0);right=Math.min(right,detail.x1);top=Math.max(top,detail.y0);bottom=Math.min(bottom,detail.y1);}
+ var w=right-left,h=bottom-top;if(w<=0||h<=0)return;
+ // Tight caverns retain one readable field; very large exterior hosts
+ // keep a hard density cap and use scoped detail layers at close views.
+ var coarsePointer=typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches,
+     step=detail?Math.max(1.15,Math.sqrt(w*h/1000000)):Math.max(coarsePointer?5.8:4.8,Math.sqrt(w*h/(coarsePointer?250000:310000))),c=newCanvas(Math.ceil(w/step),Math.ceil(h/step)),g=c.getContext('2d'),
      im=g.createImageData(c.width,c.height),base=Object.assign({},r,{caves:[],rectCuts:[]}),
-     tint=[0,0,0],valid=false;
+     tint=[0,0,0],rear=[0,0,0],grainBuffer=[0,0,0],valid=false,deadline=performance.now()+10;
  for(var y=0;y<c.height;y++){
-  if(y&&y%24===0)await bootYield();
+  if(y&&(!detail?y%24===0:performance.now()>=deadline)){await bootYield();deadline=performance.now()+10;}
   var wy=top+(y+.5)*h/c.height,gy=Math.floor(wy/grid);
   for(var x=0;x<c.width;x++){
    var wx=left+(x+.5)*w/c.width,bin=cells.get(gy*1024+Math.floor(wx/grid)),depth=0;
@@ -101,10 +103,20 @@ async function bakeNaturalCavernRear(r){
         algae=foliation*oceanEase(.26,.95,Math.sin(wy*.0103+wx*.0039));
     im.data[i]+=foliation*4;im.data[i+1]+=foliation*8+algae*15;im.data[i+2]+=foliation*9+algae*13;
    }
+   if(detail){
+    // Fade over the coarser version only within the same SDF aperture,
+    // so this local lens never has a rectangular texture boundary.
+    var inset=Math.min(wx-detail.x0,detail.x1-wx,wy-detail.y0,detail.y1-wy);
+    alpha*=oceanEase(0,92,inset);
+    var frost=(Math.sin(wx*.21+wy*.27)*Math.sin(wy*.178-wx*.061))*(2.25+1.9*(compression||0));
+    im.data[i]+=frost*.72;im.data[i+1]+=frost;im.data[i+2]+=frost*1.19;
+   }
+   cavernMaterialColor(r,null,wx,wy,step,im.data[i],im.data[i+1],im.data[i+2],rear,grainBuffer);
+   im.data[i]=rear[0];im.data[i+1]=rear[1];im.data[i+2]=rear[2];
    im.data[i+3]=Math.round(255*alpha);valid=true;
   }
  }
- if(valid){g.putImageData(im,0,0);NATURAL_CAVERN_REARS.push({name:r.name,left,top,right,bottom,c});}
+ if(valid){g.putImageData(im,0,0);NATURAL_CAVERN_REARS.push({name:r.name,left,top,right,bottom,c,detail:!!detail});}
 }
 function drawNaturalCavernRears(l,t,right,bottom){
  for(var p of NATURAL_CAVERN_REARS)if(p.left<right&&p.right>l&&p.top<bottom&&p.bottom>t)
@@ -117,9 +129,9 @@ async function bakeAuthoredCavernRear(r,area,theme){
  var left=Math.max(r.wx0,area.x0),right=Math.min(r.wx1,area.x1);
  var top=Math.max(r.wy0,area.y0),bottom=Math.min(r.wy1,area.y1);
  var w=right-left,h=bottom-top;if(w<=0||h<=0)return;
- var step=Math.max(4,Math.sqrt(w*h/275000)),c=newCanvas(Math.ceil(w/step),Math.ceil(h/step)),
+ var step=Math.max(3.1,Math.sqrt(w*h/340000)),c=newCanvas(Math.ceil(w/step),Math.ceil(h/step)),
      g=c.getContext('2d'),im=g.createImageData(c.width,c.height),
-     base=Object.assign({},r,{caves:[],rectCuts:[]}),ice=theme==='ice-cap',coral=theme==='coral-shelf',deadline=performance.now()+8;
+     base=Object.assign({},r,{caves:[],rectCuts:[]}),ice=theme==='ice-cap',coral=theme==='coral-shelf',rear=[0,0,0],grainBuffer=[0,0,0],deadline=performance.now()+8;
  for(var y=0;y<c.height;y++){
   if(performance.now()>=deadline){await bootYield();deadline=performance.now()+8;}
   for(var x=0;x<c.width;x++){
@@ -146,10 +158,57 @@ async function bakeAuthoredCavernRear(r,area,theme){
     var ore=seam*oceanEase(.38,.83,Math.sin(wx*.019+wy*.017));
     im.data[i]=45+tone+ore*8;im.data[i+1]=49+tone+ore*19;im.data[i+2]=51+tone+ore*19;
    }
+   cavernMaterialColor(r,theme,wx,wy,step,im.data[i],im.data[i+1],im.data[i+2],rear,grainBuffer);
+   im.data[i]=rear[0];im.data[i+1]=rear[1];im.data[i+2]=rear[2];
    im.data[i+3]=Math.round(255*mask*lip);
   }
  }
  g.putImageData(im,0,0);AUTHORED_CAVERN_REARS.push({left,top,right,bottom,c,theme});
+}
+
+// First-shelf hidden bay and upper mine share one existing flooded shaft.
+// The two original rears fade into their individual host lips; in the
+// overlap those lips are not entrances. Resolve them as one wall here.
+async function bakeCoralMineRearJoin(shelf,mine){
+ var coral=AUTHORED_CAVERN_REARS.find(t=>t.theme==='coral-shelf'),ore=AUTHORED_CAVERN_REARS.find(t=>t.theme==='mine');
+ if(!coral||!ore||!shelf||!mine)return;
+ var left=2310,right=3150,top=4060,bottom=4390,w=right-left,h=bottom-top,
+     c=newCanvas(Math.ceil(w/3),Math.ceil(h/3)),g=c.getContext('2d'),im=g.createImageData(c.width,c.height),
+     rawShelf=Object.assign({},shelf,{caves:[],rectCuts:[]}),rawMine=Object.assign({},mine,{caves:[],rectCuts:[]}),
+     field=(r,x,y)=>rkField(r,x-r.ax,y-r.ay),cutoff=performance.now()+8;
+ var sampleA=rearSampler(coral),sampleB=rearSampler(ore);
+ function rearSampler(p){
+  var w=p.c.width,h=p.c.height,rows=p.c.getContext('2d').getImageData(0,0,w,h).data;
+  return function(x,y){
+   var a=clamp((x-p.left)*w/(p.right-p.left)-.5,0,w-1),b=clamp((y-p.top)*h/(p.bottom-p.top)-.5,0,h-1);
+   var ax=Math.floor(a),bx=Math.min(ax+1,w-1),ay=Math.floor(b),by=Math.min(ay+1,h-1),fx=a-ax,fy=b-ay;
+   var out=[0,0,0,0],i0=(ay*w+ax)*4,i1=(ay*w+bx)*4,i2=(by*w+ax)*4,i3=(by*w+bx)*4;
+   for(var i=0;i<4;i++)out[i]=lerp(lerp(rows[i0+i],rows[i1+i],fx),lerp(rows[i2+i],rows[i3+i],fx),fy);
+   return out;
+  };
+ }
+ for(var iy=0;iy<c.height;iy++){
+  if(performance.now()>=cutoff){await bootYield();cutoff=performance.now()+8;}
+  for(var ix=0;ix<c.width;ix++){
+   var x=left+(ix+.5)*w/c.width,y=top+(iy+.5)*h/c.height,
+       s0=field(rawShelf,x,y),m0=field(rawMine,x,y),d0=field(shelf,x,y),d1=field(mine,x,y);
+   var burial=-Math.min(s0,m0),route=Math.min(d0-s0,d1-m0);
+   // Bury the join only where both surveyed shafts were cut through the
+   // original rock. Do not bridge an uncarved surface or open ocean.
+   var blend=oceanEase(4065,4132,y)*(1-oceanEase(4300,4380,y)),
+       alpha=blend*oceanEase(5,28,burial)*oceanEase(16,60,route)*oceanEase(-42,-5,Math.min(d0,d1));
+   if(alpha<=.002)continue;
+   var a=sampleA(x,y),b=sampleB(x,y);
+   if(a[3]<24){var tmp=sampleA(x,y-70);if(tmp[3]>a[3])a=tmp;}
+   if(b[3]<24){tmp=sampleB(x,y+88);if(tmp[3]>b[3])b=tmp;}
+   if(a[3]<16&&b[3]<16)continue;
+   if(a[3]<16)a=b;else if(b[3]<16)b=a;
+   var term=oceanEase(4150,4270,y+7*Math.sin(x*.008)),i=(iy*c.width+ix)*4;
+   for(var j=0;j<3;j++)im.data[i+j]=lerp(a[j],b[j],term);
+   im.data[i+3]=Math.round(255*alpha);
+  }
+ }
+ g.putImageData(im,0,0);AUTHORED_CAVERN_REARS.push({left,top,right,bottom,c,theme:'coral-mine-join'});
 }
 
 var terrainBeforeCaverns=RK_init;RK_init=function(){var oldDen=DEN_DEFS.findIndex(d=>d.id==='ice-secret');if(oldDen>=0)DEN_DEFS.splice(oldDen,1);terrainBeforeCaverns();var cap=RK_list.find(r=>r.name==='冰冠主冰盖');if(cap){carvePath(cap,[[23580,145],[23700,115],[23800,165],[23920,110],[24020,140],[24140,105],[24280,180]],75);carvePath(cap,[[23600,260],[23780,280],[23960,250],[24100,300],[24250,250]],100);[[23680,135,23680,260],[23920,110,23920,250],[24130,120,24130,290]].forEach(p=>carvePath(cap,[[p[0],p[1]],[p[2],p[3]]],90));carvePath(cap,[[23900,1260],[23960,760],[23830,480],[23940,310]],135);cap.airPocket=ICE_AIR;rkBake(cap);}
@@ -179,7 +238,12 @@ function drawCavernRearWalls(){
 }
 var reliefBeforeCaverns=drawOceanRelief;drawOceanRelief=function(time){reliefBeforeCaverns(time);drawCavernRearWalls();};
 function paintCeilingCluster(g,kind){if(kind==='rock'||kind==='ice'){g.fillStyle=kind==='ice'?'#a4d0df':'#546875';g.strokeStyle=kind==='ice'?'#d8edf1':'#879b9f';g.lineWidth=1;for(var i=0;i<5;i++){var x=17+i*21,len=35+(i*31)%85;g.beginPath();g.moveTo(x-13,1);g.lineTo(x+14,2);g.lineTo(x+8,len*.6);g.lineTo(x-2,len);g.lineTo(x-10,len*.45);g.closePath();g.fill();g.stroke();g.strokeStyle=kind==='ice'?'#e2f4f5aa':'#b2c0b744';g.beginPath();g.moveTo(x-2,3);g.lineTo(x-2,len-5);g.stroke();}}else{g.save();g.translate(0,160);g.scale(1,-1);if(kind==='warm')paintBranchCoral(g,19,true,false);else if(kind==='cold')paintColdCoral(g,23);else if(kind==='sponge')paintGlassSponge(g,25);else paintAnemone(g,8);g.restore();}}
-var bakeBeforeCaverns=bakeBackgrounds;bakeBackgrounds=async function(){await bakeBeforeCaverns();await bootYield();NATURAL_CAVERN_REARS.length=0;for(var r of RK_list)if(r.cavernRearPaths)await bakeNaturalCavernRear(r);CEILING_DECORS=[];var assets={};[['rock','顶壁倒挂岩簇','shelf'],['warm','浅海垂枝珊瑚','shallow'],['cold','冷水垂生珊瑚','deep'],['sponge','悬挂玻璃海绵','deep'],['anemone','顶壁海葵','shelf'],['ice','冰洞冰锥','ice']].forEach(function(d){var c=decorCanvas(72,108,g=>paintCeilingCluster(g,d[0]));assets[d[0]]=c;DECOR_CATALOGUE.push({name:d[1],kind:'倒挂装饰',zone:d[2],region:'岩体下表面',canvas:c,width:72,height:108,note:'根部固定在实际顶壁轮廓 · 向下延伸'});});
+var bakeBeforeCaverns=bakeBackgrounds;bakeBackgrounds=async function(){await bakeBeforeCaverns();await bootYield();NATURAL_CAVERN_REARS.length=0;for(var r of RK_list)if(r.cavernRearPaths)await bakeNaturalCavernRear(r);
+ // The ice hall is framed close enough to reveal the atlas texel size.
+ // Refine only its real overlapping rear hosts, preserving the lit lip.
+ var iceDetail={x0:23660,x1:25340,y0:4030,y1:5160};
+ for(var r of RK_list)if(r.cavernRearTheme==='ice-crown'&&r.cavernRearPaths)await bakeNaturalCavernRear(r,iceDetail);
+ CEILING_DECORS=[];var assets={};[['rock','顶壁倒挂岩簇','shelf'],['warm','浅海垂枝珊瑚','shallow'],['cold','冷水垂生珊瑚','deep'],['sponge','悬挂玻璃海绵','deep'],['anemone','顶壁海葵','shelf'],['ice','冰洞冰锥','ice']].forEach(function(d){var c=decorCanvas(72,108,g=>paintCeilingCluster(g,d[0]));assets[d[0]]=c;DECOR_CATALOGUE.push({name:d[1],kind:'倒挂装饰',zone:d[2],region:'岩体下表面',canvas:c,width:72,height:108,note:'根部固定在实际顶壁轮廓 · 向下延伸'});});
  RK_list.forEach(function(r,ri){if(r.ship||r.seamJoin||r.iceberg||r.w<800)return;for(var x=r.wx0+140,col=0;x<r.wx1-120;x+=560,col++){var previous=rkField(r,x-r.ax,r.wy0-r.ay),last=-1000;for(var y=Math.max(80,r.wy0+90);y<Math.min(CONF.WORLD_H-100,r.wy1);y+=90){var d=rkField(r,x-r.ax,y-r.ay);if(previous<0&&d>=0&&y-last>250){var lo=y-90,hi=y;for(var k=0;k<9;k++){var mid=(lo+hi)/2;if(rkField(r,x-r.ax,mid-r.ay)<0)lo=mid;else hi=mid;}if(!rkInside(x,hi+28,10)){var kind=(r.ice||isInsideIceCave(x,hi))?'ice':y<3900?['warm','rock','anemone'][(col+ri)%3]:['cold','sponge','rock','anemone'][(col+ri)%4];CEILING_DECORS.push({surfaceRef:r,x:x,y:hi-3,sprite:assets[kind],w:55+(col%3)*17,h:75+(col%4)*25});last=y;}}previous=d;}}});
  AUTHORED_CAVERN_REARS.length=0;
  var cap=RK_list.find(r=>r.name==='冰冠主冰盖');
@@ -191,6 +255,7 @@ var bakeBeforeCaverns=bakeBackgrounds;bakeBackgrounds=async function(){await bak
  // The original-rock/collision-cut difference still leaves outside water clear.
  var upperShelf=RK_list.find(r=>r.name==='第一层：珊瑚大陆架');
  if(upperShelf)await bakeAuthoredCavernRear(upperShelf,{x0:2320,x1:5070,y0:2830,y1:4390},'coral-shelf');
+ if(upperShelf&&mine)await bakeCoralMineRearJoin(upperShelf,mine);
  [['淹没冰洞后壁与通道',ICE_CAVERN],['冰盖空气夹层',Object.assign({},RK_list.find(r=>r.name==='冰冠主冰盖'),{ox:ICE_AIR.x-23900-460,oy:-90,w:920,h:760})]].forEach(function(d){var r=d[1],c=caveSectionArt(r,555,Math.round(555*r.h/r.w));DECOR_CATALOGUE.push({name:d[0],kind:'洞穴剖面',zone:'ice',region:'冰冠海域',canvas:c,width:r.w,height:r.h,note:d[0].includes('空气')?'冰盖内有独立空气层与水面 · 下方水下通道进入':'真实冰体洞腔 · 左右入口与向下支路 · 后壁不透明'});});
 };
 var worldBeforeCeilings=drawExpeditionWorld;drawExpeditionWorld=function(time){worldBeforeCeilings(time);ctx.save();ctx.globalAlpha=1;for(var i=0;i<CEILING_DECORS.length;i++){var p=CEILING_DECORS[i];if(Math.abs(p.x-cam.x)>W/(2*cam.z)+100||p.y>cam.y+H/(2*cam.z)+50||p.y+p.h<cam.y-H/(2*cam.z)-50)continue;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.surfaceAngle||0);ctx.drawImage(p.sprite,-p.w/2,0,p.w,p.h);ctx.restore();}ctx.restore();};

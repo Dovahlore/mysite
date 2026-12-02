@@ -1,5 +1,5 @@
 'use strict';
-importScripts('geology-color.js?v=6.42','cavern-paint.js?v=6.42');
+importScripts('reef-colony-pattern.js?v=6.52','world-rock-materials.js?v=6.53','geology-color.js?v=6.53','cavern-paint.js?v=6.53');
 var CONF={WORLD_W:27200,WORLD_H:15800};var FLOOR;var FSTRIP_H=3350,FSTRIP_BS=.35,FSTRIP_Y0=12450;var RK_TINT=[[96,112,116],[98,104,120],[54,72,94],[80,98,112]];var seed=1;
 function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function lerp(a,b,t){return a+(b-a)*t;}
@@ -266,7 +266,7 @@ function fillRockRows(r,im,from,to){
   var px=r.ox+(x+.5)*r.w/im.width,py=r.oy+(y+.5)*r.h/im.height,d=rkField(r,px,py),i=(y*im.width+x)*4;
   if(d>texel)continue;
   var wx=px+r.ax,wy=py+r.ay,lightD=terrainLightDistance(r,px,py,d),
-      tint=geologyTint(r,wx,wy,tintBuffer),shade=geologyFaceLight(r,wx,wy,lightD);
+      tint=geologyTint(r,wx,wy,tintBuffer,texel),shade=geologyFaceLight(r,wx,wy,lightD);
   var rim=1+(hard?.16:.20)*Math.exp(Math.min(lightD,0)/(hard?9:14));
 
   im.data[i]=tint[0]*shade*rim;im.data[i+1]=tint[1]*shade*rim;im.data[i+2]=tint[2]*shade*rim;

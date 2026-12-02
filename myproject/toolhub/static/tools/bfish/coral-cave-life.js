@@ -11,7 +11,7 @@ async function bakeJadeCoralStrata(mask){
  // Keep the baked caverns' paint and edge coverage as-is. Add translucent
  // coloured beds and broken fossil corallites inside that exact footprint.
  var c=newCanvas(mask.c.width,mask.c.height),g=c.getContext('2d'),
-     im=g.createImageData(c.width,c.height),w=mask.right-mask.left,h=mask.bottom-mask.top;
+     im=g.createImageData(c.width,c.height),w=mask.right-mask.left,h=mask.bottom-mask.top,motifRGB=[0,0,0];
  for(var y=0;y<c.height;y++){
   if(y&&y%48===0)await bootYield();
   for(var x=0;x<c.width;x++){
@@ -27,11 +27,16 @@ async function bakeJadeCoralStrata(mask){
        cup=(1-oceanEase(.08,.3,Math.abs(radial-.57-.08*lamina)))*oceanEase(.2,.72,broken)*seam,
        pore=(1-oceanEase(.08,.34,radial))*seam,
        hue=oceanEase(-.8,.85,band*.72+lamina*.28),
-       chips=Math.sin(wx*.117-wy*.082)*Math.sin(wy*.103+wx*.128);
-   im.data[k]=lerp(42,136,hue)+cup*29-pore*29+chips*7;
-   im.data[k+1]=lerp(93,82,hue)+cup*14-pore*19+chips*6;
-   im.data[k+2]=lerp(93,84,hue)+cup*10-pore*18+chips*5;
-   im.data[k+3]=Math.round(255*inside*inside*(.20+Math.abs(lamina)*.12+cup*.18));
+       chips=Math.sin(wx*.117-wy*.082)*Math.sin(wy*.103+wx*.128),
+       living=reefCorallite(wx,wy)*reefMaterialAt(wx,wy);
+   im.data[k]=lerp(45,135,hue)+cup*28-pore*22+chips*7+living*27;
+   im.data[k+1]=lerp(89,83,hue)+cup*13-pore*16+chips*6+living*16;
+   im.data[k+2]=lerp(90,88,hue)+cup*10-pore*17+chips*5+living*19;
+   var motif=reefColonySample(wx,wy,true,motifRGB)*reefMaterialAt(wx,wy)*.66;
+   im.data[k]+=(motifRGB[0]*.78-im.data[k])*motif;
+   im.data[k+1]+=(motifRGB[1]*.77-im.data[k+1])*motif;
+   im.data[k+2]+=(motifRGB[2]*.82-im.data[k+2])*motif;
+   im.data[k+3]=Math.round(255*inside*inside*(.20+Math.abs(lamina)*.12+cup*.18+Math.max(0,living)*.13+motif*.19));
   }
  }
  g.putImageData(im,0,0);return {left:mask.left,right:mask.right,top:mask.top,bottom:mask.bottom,c:c};
@@ -76,6 +81,30 @@ function jadeCaveGrowthFor(rock,mask){
     }
    }
    old=sd;
+  }
+ }
+ // The steeper wall faces get low colonies rather than tall obstacles.
+ // Seed from exact horizontal contacts and verify the direction and clearance
+ // against the complete collision field and the authored rear bounds.
+ for(var row=Math.ceil((mask.top+65)/79);row<=(mask.bottom-40)/79;row++){
+  var yy=row*79+(decorNoise(row,117)-.5)*39,prev=field(mask.left,yy);
+  for(var xx=mask.left+10;xx<mask.right;xx+=10){
+   var nn=field(xx,yy),right=nn<0;
+   if((prev<0)!==right){
+    var u=xx-10,v=xx;
+    for(var j=0;j<10;j++){var mid=(u+v)*.5;if((field(mid,yy)<0)===right)v=mid;else u=mid;}
+    var root=(u+v)*.5,idx=row*337+Math.floor(root/104);
+    rkGrad(rock,root-rock.ax,yy-rock.ay,normal);
+    var gx=normal.x,gy=normal.y;
+    if(Math.abs(gx)>.78&&wet(root+gx*16,yy+gy*16)&&rkInside(root-gx*10,yy-gy*10,0)&&
+       wet(root+gx*34,yy+gy*34)&&wet(root+gx*30-gy*18,yy+gy*30+gx*18)&&
+       wet(root+gx*30+gy*18,yy+gy*30-gx*18)&&!items.some(p=>dist2(p.x,p.y,root,yy)<54*54)){
+     var type=decorNoise(idx,223)>.59?'branch':'anemone',hh=28+decorNoise(idx,121)*16;
+     items.push({x:root,y:yy,nx:gx,ny:gy,angle:Math.atan2(gx,-gy),floor:false,kind:type,w:hh*.96,h:hh,
+                 art:asset(type,Math.floor(decorNoise(idx,137)*3)),phase:idx*.24});
+    }
+   }
+   prev=nn;
   }
  }
  return items;

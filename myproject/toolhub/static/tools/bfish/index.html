@@ -2081,7 +2081,7 @@ function spawnFish(avoidPlayer){
   f.state = "wander"; f.fleeTimer = 0; f.lungeT = 0; f.huntT = 0; f.huntCd = rand(0, 6);
   f.aggroTimer = 0; f.aggroCd = rand(0, 4);
   f.turnTimer = 0; f.turnInterval = rand(1, 3.5);
-  f.spriteLeft = null; f.playerBiteReadyAt = 0; f.biome = zoneAt(px, py); f.dead = false; f.inflated = 0; f.born = survivalTime;
+  f.spriteLeft = null; f.playerBiteReadyAt = 0; f.terrainTurnSide = 0; f.terrainTurnHold = 0; f.biome = zoneAt(px, py); f.dead = false; f.inflated = 0; f.born = survivalTime;
   f.hx = px; f.hy = py;
   fishes.push(f);
 }
@@ -2320,6 +2320,7 @@ function playerEatFish(f){
   player.hunger = Math.min(CONF.HUNGER_MAX, player.hunger + hg);
   player.gulp = 0.22;
   player.biteAge = 0; // a confirmed fish catch (not an attempted bite or an item pickup)
+  if(window.unlockPlayerCatchGuide)unlockPlayerCatchGuide(f);
   addPopup(f.x, f.y, "+" + Math.round(gain), "#a5ffb0");
   emitParticles(f.x, f.y, 9, f.spec ? tierOf(f.spec) === 3 ? 4 : 1 : 1);
   emitRipple(f.x, f.y, f.size * 2.2);
@@ -2394,10 +2395,6 @@ function updateFish(f, dt){
   // 巢区回归(以出生点为家, 超出半径游回)
   var hd2 = dist2(f.x, f.y, f.hx, f.hy);
   var farHome = hd2 > 620 * 620;
-  if (farHome && f.state !== "flee"){
-    var ca = Math.atan2(f.hy - f.y, f.hx - f.x);
-    f.angle = lerpAngle(f.angle, ca, Math.min(1, dt * 1.8));
-  }
 
   // 邻域扫描
   var threat = null, tD2 = 1e18, prey = null, pD2 = 1e18;
@@ -2431,7 +2428,7 @@ function updateFish(f, dt){
     f.huntT = 7 + Math.random() * 3; huntCount++; canHunt = true;
   }
 
-  var desiredX = 0, desiredY = 0, spdMul = 0.7;
+  var desiredX = 0, desiredY = 0, spdMul = 0.7, holdingProtectedTarget = false;
   // 逃跑优先
   var fleeR = threat ? 150 + threat.size * 1.9 : 0;
   if (threat && tD2 < fleeR * fleeR){
@@ -2460,8 +2457,13 @@ function updateFish(f, dt){
           var pa = Math.atan2(ty - f.y, tx - f.x);
           desiredX = Math.cos(pa); desiredY = Math.sin(pa);
           spdMul = wantPlayer && window.fishChaseMultiplier ? fishChaseMultiplier(f) : 1.02;
+          // A protected player is already within reach. Hold rather than chase
+          // a point inside the fish's own snout and keep doing tiny reversals.
+          if(wantPlayer && pd2 < Math.pow((f.size + player.size) * .35, 2) && playerProtectedFromFish(f)){
+            holdingProtectedTarget = true;desiredX=0;desiredY=0;
+          }
           // 突进扑咬(鲨鱼/剑鱼/梭鱼/鮟鱇)
-          if (sp.aggr){
+          if (sp.aggr && !holdingProtectedTarget){
             if (f.lungeT > 0){ f.lungeT -= dt; spdMul *= 1.45; }
             else if (f.lungeCooldown<=0 && pd2 < 340 * 340 && Math.random() < dt * (canHunt ? 1.1 : 0.5)){ f.lungeT = 0.75; f.lungeCooldown=4.5; emitRipple(f.x, f.y, f.size * 1.6); }
           }
@@ -2530,6 +2532,13 @@ function updateFish(f, dt){
     f.vx = f.vx / cs * maxSpd; f.vy = f.vy / cs * maxSpd;
     cur2 = maxSpd * maxSpd;
   }
+  // Face the committed swim stroke, not the recoil from a shelf or wall.
+  // Homing already contributes to steering (once), not separately to facing.
+  var faceVX=f.vx,faceVY=f.vy;
+  if(!holdingProtectedTarget && faceVX*faceVX+faceVY*faceVY>64){
+    var wantFace=Math.atan2(faceVY,faceVX),nextFace=lerpAngle(f.angle,wantFace,1-Math.exp(-dt*6));
+    f.angle+=clamp(nextFace-f.angle,-6.5*dt,6.5*dt);
+  }
   f.x += f.vx * dt; f.y += f.vy * dt;
   // 世界边界(贴左右峭壁面)
   if (f.x < 130){ f.x = 130; f.vx = Math.abs(f.vx); }
@@ -2545,7 +2554,6 @@ function updateFish(f, dt){
   rkCollide(f, false);
 
   var curSpd = Math.hypot(f.vx, f.vy); // after contact, not the incoming speed
-  if (curSpd > 8) f.angle = lerpAngle(f.angle, Math.atan2(f.vy, f.vx), Math.min(1, dt * 6));
   f.tailPhase += dt * (5 + curSpd * 0.12);
 
   // 离群回收(在视野外且远离老家)
@@ -3648,15 +3656,17 @@ function resetGame(){
 
 </script>
 <script src="expedition.js?v=6.42"></script>
-<script src="ocean-world.js?v=6.50"></script>
+<script src="ocean-world.js?v=6.53"></script>
 <script src="ocean-biomes.js?v=6.50"></script>
 <script src="wildlife.js?v=6.42"></script>
 <script src="reef-polish.js?v=6.43"></script>
-<script src="geology-color.js?v=6.42"></script>
-<script src="streaming.js?v=6.44"></script>
+<script src="reef-colony-pattern.js?v=6.52"></script>
+<script src="world-rock-materials.js?v=6.53"></script>
+<script src="geology-color.js?v=6.53"></script>
+<script src="streaming.js?v=6.53"></script>
 <script src="mobile-controls.js?v=6.42"></script>
 <script src="field-guide.js?v=6.49"></script>
-<script src="ocean-life.js?v=6.50"></script>
+<script src="ocean-life.js?v=6.53"></script>
 <script src="treasure-art.js?v=6.42"></script>
 <script src="prey-markers.js?v=6.42"></script>
 <script src="living-ocean.js?v=6.42"></script>
@@ -3668,8 +3678,8 @@ function resetGame(){
 <script src="seabed-life.js?v=6.42"></script>
 <script src="ocean-backdrops.js?v=6.42"></script>
 <script src="ocean-foreground.js?v=6.42"></script>
-<script src="cavern-paint.js?v=6.42"></script>
-<script src="cavern-world.js?v=6.48"></script>
+<script src="cavern-paint.js?v=6.53"></script>
+<script src="cavern-world.js?v=6.53"></script>
 <script src="surface-attachments.js?v=6.42"></script>
 <script src="cave-air.js?v=6.42"></script>
 <script src="coral-expansion.js?v=6.45"></script>
@@ -3684,7 +3694,7 @@ function resetGame(){
 <script src="abyss-life.js?v=6.42"></script>
 <script src="lost-realms.js?v=6.49"></script>
 <script src="ruins-art.js?v=6.49"></script>
-<script src="ocean-atmosphere.js?v=6.45"></script>
+<script src="ocean-atmosphere.js?v=6.53"></script>
 <script src="abyss-diversity.js?v=6.42"></script>
 <script src="supply-art.js?v=6.42"></script>
 <script src="layer-flora.js?v=6.42"></script>
@@ -3697,13 +3707,13 @@ function resetGame(){
 <script src="ocean-relics.js?v=6.42"></script>
 <script src="seabed-salvage.js?v=6.42"></script>
 <script src="deep-fluorite.js?v=6.43"></script>
-<script src="caldera-world.js?v=6.50"></script>
+<script src="caldera-world.js?v=6.52"></script>
 <script src="portal-fragments.js?v=6.42"></script>
-<script src="coral-cave-life.js?v=6.47"></script>
-<script src="green-turtle.js?v=6.49"></script>
+<script src="coral-cave-life.js?v=6.52-a"></script>
+<script src="green-turtle.js?v=6.53"></script>
 <script src="flooded-mine-game.js?v=6.49"></script>
 <script src="flooded-mine-art.js?v=6.49"></script>
-<script src="pelican-ecology.js?v=6.50"></script>
+<script src="pelican-ecology.js?v=6.53"></script>
 <script>
 // 链接限定的地图预览，普通游戏保持原有规则。
 var mapPreview = new URLSearchParams(location.search).get('preview') === 'map';

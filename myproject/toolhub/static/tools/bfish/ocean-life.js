@@ -91,12 +91,33 @@ var lifeFishDraw=drawFishSprite;drawFishSprite=function(f,x,y,s,a,t,inflate,isPl
 };
 var GUIDE_RECORDS={};try{var stored=JSON.parse(localStorage.getItem('bfish-guide-v69')||'{}');if(stored&&typeof stored==='object'&&!Array.isArray(stored))GUIDE_RECORDS=stored;}catch(_){}
 function guideKey(entry){return entry.food?'food:'+entry.food:'fish:'+entry.spec.n;}
-function unlockGuideRecord(key,name){if(GUIDE_RECORDS[key])return;GUIDE_RECORDS[key]=true;try{localStorage.setItem('bfish-guide-v69',JSON.stringify(GUIDE_RECORDS));}catch(_){}addPopup(player.x,player.y-65,'图鉴解锁 · '+name,'#acedd9',true);}
-function unlockFoodGuide(type){unlockGuideRecord('food:'+type,GUIDE_FOOD_NAMES[type]||type);}
-var lifeEat=playerEatFish;playerEatFish=function(f){var before=eatCount,result=lifeEat(f);if(eatCount>before)unlockGuideRecord('fish:'+f.spec.n,f.spec.n);return result;};
+function saveGuideRecord(key){
+ if(GUIDE_RECORDS[key])return false;
+ GUIDE_RECORDS[key]=true;
+ try{localStorage.setItem('bfish-guide-v69',JSON.stringify(GUIDE_RECORDS));}catch(_){}
+ return true;
+}
+function unlockPlayerGuide(key,name){
+ if(!player.alive||gameState!=='playing'||!saveGuideRecord(key))return;
+ addPopup(player.x,player.y-65,'图鉴解锁 · '+name,'#acedd9',true);
+}
+function unlockPlayerCatchGuide(f){
+ if(!f||!f.spec||f.dead||f.spec.neutralWildlife||f.spec.leviathan||f.puffBlocked)return;
+ unlockPlayerGuide('fish:'+f.spec.n,f.spec.n);
+}
+function unlockFoodGuide(type){
+ var info=FOOD_INFO[type];
+ if(!info||type==='jelly'||info.hazard)return;
+ unlockPlayerGuide('food:'+type,GUIDE_FOOD_NAMES[type]||type);
+}
+// Ordinary prey must be eaten by the player. Non-edible sightings may be
+// recorded quietly, including when wildlife are feeding near the player.
+function observeGuideRecord(key){
+ if(player.alive&&gameState==='playing')saveGuideRecord(key);
+}
 function observeDangerGuide(){
- foods.forEach(function(f){if(!f.dead&&(f.type==='jelly'||FOOD_INFO[f.type].hazard)&&dist2(f.x,f.y,player.x,player.y)<240*240&&fishCanSeePlayer(f))unlockFoodGuide(f.type);});
- fishes.forEach(function(f){if(!f.dead&&f.spec.leviathan&&dist2(f.x,f.y,player.x,player.y)<700*700&&fishCanSeePlayer(f))unlockGuideRecord('fish:'+f.spec.n,f.spec.n);});
+ foods.forEach(function(f){if(!f.dead&&(f.type==='jelly'||FOOD_INFO[f.type].hazard)&&dist2(f.x,f.y,player.x,player.y)<240*240&&fishCanSeePlayer(f))observeGuideRecord('food:'+f.type);});
+ fishes.forEach(function(f){if(!f.dead&&f.spec.leviathan&&dist2(f.x,f.y,player.x,player.y)<700*700&&fishCanSeePlayer(f))observeGuideRecord('fish:'+f.spec.n);});
 }
 function guideEntryView(entry){var unlocked=!!GUIDE_RECORDS[guideKey(entry)];return {unlocked:unlocked,name:unlocked?entry.name:'未知生物 · '+String(GUIDE_ENTRIES.indexOf(entry)+1).padStart(2,'0'),lines:unlocked?entry.lines:[entry.edible?'尚未捕食':'尚未近距离观察','首次'+(entry.edible?'捕食 / 采集':'观察')+'后解锁外观与数值','探索不同海域，记录新的生命','解锁记录保存在当前浏览器']};}
 function prepareGuideImage(entry){

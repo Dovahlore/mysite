@@ -7,7 +7,7 @@ var CALDERA={
   {name:'西侧入山拱洞',p:[[11900,12740],[12450,12780],[12900,12930],[13190,13210],[13430,13240],[13775,13435],[14120,13472],[14700,13465]],r:180},
   {name:'东侧坍塌破口',p:[[18160,13320],[17600,13240],[17050,13180],[16680,12950],[16140,12880],[15680,13055],[15170,13105],[14700,13025]],r:204}
  ],
- bands:[],glow:null,soot:null,strongDamage:60,lastBurst:null
+ bands:[],glow:null,pressureGlow:null,soot:null,strongDamage:60,lastBurst:null
 };
 var terrainBeforeCaldera=RK_init;
 RK_init=function(){
@@ -71,6 +71,7 @@ bakeBackgrounds=async function(){
  // those obsolete decals/spawn markers, leaving any unrelated vents alone.
  VENTS=VENTS.filter(v=>![[0,200],[-800,1100],[1000,1100]].some(([dx,dy])=>v.x===VOLCANO.x+dx&&v.y===VOLCANO.y+dy));
  CALDERA.glow=calderaHalo(256,[[0,'rgba(255,199,102,.95)'],[.12,'rgba(255,113,49,.81)'],[.44,'rgba(199,51,32,.39)'],[.74,'rgba(141,27,31,.14)'],[1,'rgba(117,27,31,0)']]);
+ CALDERA.pressureGlow=calderaHalo(256,[[0,'rgba(202,37,32,.93)'],[.37,'rgba(153,19,24,.62)'],[.70,'rgba(118,16,31,.27)'],[1,'rgba(98,15,29,0)']]);
  CALDERA.soot=calderaHalo(128,[[0,'rgba(17,15,26,.82)'],[.4,'rgba(25,20,25,.54)'],[1,'rgba(24,15,25,0)']]);
  CALDERA.bands.length=0;
  var rock=CALDERA.rock;
@@ -83,15 +84,25 @@ bakeBackgrounds=async function(){
  }
 
 };
-function calderaStrongZone(x,y){
- return Math.abs(x-VOLCANO.x)<173&&y>VOLCANO.y-1150&&y<VOLCANO.y+350;
+// One continuous envelope drives the light, ember field, actual plume
+// and damage footprint. Warning/active flags only govern whether it hurts.
+function calderaSmooth(n){n=clamp(n,0,1);return n*n*(3-2*n);}
+function calderaProfile(p){
+ var t=p.phase,w=VOLCANO.warning,end=w+VOLCANO.active;
+ var pressure=calderaSmooth(t/(w+.15))*(1-calderaSmooth((t-end+.32)/1.95));
+ var burst=calderaSmooth((t-w+.67)/1.62)*(1-calderaSmooth((t-end+.62)/1.75));
+ return {pressure,burst,width:lerp(54,171,burst),rise:lerp(345,1180,burst),glow:clamp(.22+pressure*.35+burst*.39,0,1)};
+}
+function calderaStrongZone(x,y,p){
+ var shape=calderaProfile(p||volcanoPhase());
+ return Math.abs(x-VOLCANO.x)<shape.width&&y>VOLCANO.y-shape.rise+28&&y<VOLCANO.y+350;
 }
 var resetBeforeCaldera=resetGame;
 resetGame=function(){resetBeforeCaldera();CALDERA.lastBurst=null;};
 function updateCalderaHazards(){
  var p=volcanoPhase(),x=player.x,y=player.y,c=VOLCANO;
  if(!p.active)return;
- if(calderaStrongZone(x,y)){
+ if(calderaStrongZone(x,y,p)){
   var n=Math.floor(survivalTime/c.period);
   // A shield absorbs this pulse. Spawn protection and prior invulnerability
   // do not silently consume the hit; damage is still capped to one per pulse.
@@ -102,38 +113,39 @@ function updateCalderaHazards(){
   hurtEnvironment('熔岩管灼伤',26);V6.thermal=1;
  }
 }
-function drawCalderaJet(g,p,t){
- var x=VOLCANO.x,tip=VOLCANO.y-(p.active?1180:p.warning?730:345),base=VOLCANO.y+360;
- var width=p.active?165:p.warning?85:54,len=base-tip;
+function drawCalderaJet(g,shape,t){
+ var x=VOLCANO.x,tip=VOLCANO.y-shape.rise,base=VOLCANO.y+360;
+ var width=shape.width,len=base-tip,k=shape.burst;
+ function hot(r,g,b,a){return 'rgba('+r+','+g+','+b+','+a.toFixed(3)+')';}
  var core=g.createLinearGradient(0,base,0,tip);
  core.addColorStop(0,'rgba(231,89,33,0)');
- core.addColorStop(.15,p.active?'rgba(255,173,75,.88)':'rgba(237,119,57,.48)');
- core.addColorStop(.32,p.active?'rgba(255,151,56,.95)':'rgba(252,132,45,.65)');
- core.addColorStop(.57,p.active?'rgba(249,91,36,.76)':'rgba(225,70,26,.33)');
- core.addColorStop(.84,p.active?'rgba(207,63,34,.27)':'rgba(153,49,29,.10)');
+ core.addColorStop(.15,hot(248,Math.round(lerp(119,173,k)),66,lerp(.48,.88,k)));
+ core.addColorStop(.32,hot(253,Math.round(lerp(132,151,k)),53,lerp(.65,.95,k)));
+ core.addColorStop(.57,hot(237,83,35,lerp(.33,.76,k)));
+ core.addColorStop(.84,hot(201,60,31,lerp(.10,.27,k)));
  core.addColorStop(1,'rgba(165,44,24,0)');
  g.save();g.globalCompositeOperation='screen';
  for(var j=0;j<3;j++){
   g.beginPath();var offset=(j-1)*width*.09;
   for(var side of [-1,1]){
-   for(var k=0;k<=22;k++){
-    var h=(side<0?k:22-k)/22,py=base-h*len;
+   for(var u=0;u<=22;u++){
+    var h=(side<0?u:22-u)/22,py=base-h*len;
     var ripple=Math.sin(h*22-t*6.1+j*1.28)*.14+Math.sin(h*39-t*8.7+side*.8)*.07;
     var spread=(.35+.66*Math.sin(Math.PI*h*.89))*(1-.52*h)*(1-j*.19);
     var bend=Math.sin(h*10.6-t*3.1)*(.16+ .07*j)*width*h;
     var px=x+offset+bend+side*width*spread*(.98+ripple);
-    if(side<0&&k===0)g.moveTo(px,py);else g.lineTo(px,py);
+    if(side<0&&u===0)g.moveTo(px,py);else g.lineTo(px,py);
    }
   }
   g.closePath();g.globalAlpha=[.77,.56,.53][j];g.fillStyle=core;g.fill();
  }
  // Warm particulate jets and streaks soften the outline; the calm mode
  // resembles local flickering rather than a broad light beam.
- for(var i=0;i<(p.active?25:10);i++){
-  var q=(t*(p.active?.83:.54)+i*.141)%1,
+ for(var i=0;i<25;i++){
+  var q=(t*.66+i*.141)%1,
       spread=(.28+q*.6)*width,drift=Math.sin(i*11.3+t*5+q*5)*spread,
       sy=base-q*len*.97,sx=x+drift,w=4+(i%4)*2,hl=14+(i%5)*7;
-  g.globalAlpha=Math.sin(Math.PI*q)*(p.active?.40:.26);
+  g.globalAlpha=Math.sin(Math.PI*q)*lerp(.26,.4,k)*(i<10?1:k);
   g.strokeStyle=i%3?'#f8ad54':'#ffd68e';g.lineWidth=w;g.lineCap='round';
   g.beginPath();g.moveTo(sx,sy);g.quadraticCurveTo(sx+4,sy-hl*.5,sx-5,sy-hl);g.stroke();
  }
@@ -145,18 +157,21 @@ function calderaVisible(){
 function drawCalderaRelief(time){
  if(!calderaVisible())return;
  var phase=volcanoPhase(),r=VOLCANO,x=r.x,y=r.y,p=ctx,
-     strength=phase.active?.93:phase.warning?.48+.32*(phase.phase/r.warning):.24,
+     shape=calderaProfile(phase),strength=shape.glow,
      timePhase=survivalTime;
  p.save();
- drawCalderaJet(p,phase,timePhase);
+ drawCalderaJet(p,shape,timePhase);
  p.globalCompositeOperation='screen';
- p.globalAlpha=.12+strength*.29;
+ // Deep red wash arrives before the central plume rises.
+ p.globalAlpha=.05+shape.pressure*.53+shape.burst*.10;
+ p.drawImage(CALDERA.pressureGlow,x-1920,y-1090,3840,2600);
+ p.globalAlpha=.10+strength*.26;
  p.drawImage(CALDERA.glow,x-1300,y-620,2600,2060);
  p.globalAlpha=.37+strength*.35;
  p.drawImage(CALDERA.glow,x-405,y-100,810,630);
  // Through-lane stays readable in blue. Only the lower vent pocket pulses
  // along the existing y+990..1280 tube scald strip during pressure buildup.
- if(phase.warning||phase.active){
+ if(shape.pressure>.001||shape.burst>.001){
   for(var j=0;j<6;j++){
    var px=x-1550+j*590,py=y+1100+34*Math.sin(j*1.8+timePhase*2);
    p.globalAlpha=strength*(.38+.16*Math.sin(j*1.9+timePhase*2));
@@ -166,15 +181,15 @@ function drawCalderaRelief(time){
  p.globalCompositeOperation='source-over';
  var count=qLevel===0?9:qLevel===1?17:25;
  for(var i=0;i<count;i++){
-  var seed=decorNoise(i,41),u=(timePhase*(phase.active?.51:.22)+i*.127+seed*.381)%1,
-      vx=(decorNoise(i,1)-.5)*(phase.active?190:130),
+  var seed=decorNoise(i,41),u=(timePhase*.34+i*.127+seed*.381)%1,
+      vx=(decorNoise(i,1)-.5)*lerp(130,190,shape.burst),
       sy=y+328-u*1478,sx=x+Math.sin(u*7.6+i)*25+vx*(.6+u*.55),scale=30+u*125+seed*35;
   // Soot softens into the water near the chimney; the glowing jet inside
   // follows the same phase and footprint as the actual damage check.
   p.globalAlpha=(.21+strength*.44)*(1-u)*Math.min(1,u*8);
   p.drawImage(CALDERA.soot,sx-scale,sy-scale,scale*2,scale*2);
-  if(phase.active||phase.warning){
-   p.globalCompositeOperation='screen';p.globalAlpha=(1-u)*strength*.56;
+  if(shape.pressure>.001||shape.burst>.001){
+   p.globalCompositeOperation='screen';p.globalAlpha=(1-u)*(shape.pressure*.3+shape.burst*.29)*Math.min(1,u*8);
    p.drawImage(CALDERA.glow,sx-scale*.58,sy-scale*.9,scale*1.16,scale*1.8);
    p.globalCompositeOperation='source-over';
   }
@@ -186,14 +201,14 @@ function drawCalderaRelief(time){
 function visitCalderaLight(light){
  if(!calderaVisible())return;
  var p=volcanoPhase(),x=VOLCANO.x,y=VOLCANO.y,
-     pressure=p.active?1:p.warning?.48+.36*p.phase/VOLCANO.warning:.22;
+     shape=calderaProfile(p),pressure=shape.glow;
  light(x-660,y+105,1240,.48+pressure*.30);
  light(x+700,y+350,1170,.48+pressure*.27);
  light(x,y+300,820,.67+pressure*.27);
  light(x,y-460,860,.24+pressure*.57);
  light(x-1280,y+510,740,.61);
  light(x+1060,y+420,850,.49+pressure*.14);
- if(p.active||p.warning){
+ if(shape.pressure>.001||shape.burst>.001){
   light(x-900,y+1100,690,.59*pressure);
   light(x+900,y+1120,690,.58*pressure);
  }
@@ -205,8 +220,8 @@ function drawCalderaRim(time,phase){
  for(var band of CALDERA.bands){
   p.beginPath();p.moveTo(band[0],band[1]);p.lineTo(band[2],band[3]);
   p.lineWidth=8;p.strokeStyle='#442a30';p.stroke();
-  p.lineWidth=phase.active?3.3:2.4;
-  p.strokeStyle='rgba(232,121,71,'+((phase.active?.46:.24)+.16*Math.sin(time*.9+band[0]))+')';p.stroke();
+  p.lineWidth=lerp(2.4,3.3,calderaProfile(phase).burst);
+  p.strokeStyle='rgba(232,121,71,'+(lerp(.24,.46,calderaProfile(phase).burst)+.16*Math.sin(time*.9+band[0]))+')';p.stroke();
  }
  p.restore();
 }

@@ -2,7 +2,7 @@
 'use strict';
 var STREAM_CHUNK=2048;
 var STREAM={worker:null,busy:null,disabled:false,job:0,resident:0,maxBytes:(navigator.deviceMemory&&navigator.deviceMemory<=2?32:window.innerWidth<700?64:96)*1024*1024,loaded:0,evicted:0,failed:0,fallback:null,frame:0,nextScan:0,scanCount:0,lastScan:null,entries:null};
-var streamWorkerURL=new URL('streaming-worker.js?v=6.43',document.currentScript.src).href;
+var streamWorkerURL=new URL('streaming-worker.js?v=6.53',document.currentScript.src).href;
 var originalRockBake=rkBake;
 function rockBounds(r){
  var x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
@@ -24,7 +24,7 @@ function fillRockRows(r,im,from,to){
   var px=r.ox+(x+.5)*r.w/im.width,py=r.oy+(y+.5)*r.h/im.height,d=rkField(r,px,py),i=(y*im.width+x)*4;
   if(d>texel)continue;
   var wx=px+r.ax,wy=py+r.ay,lightD=terrainLightDistance(r,px,py,d),
-      tint=geologyTint(r,wx,wy,tintBuffer),shade=geologyFaceLight(r,wx,wy,lightD);
+      tint=geologyTint(r,wx,wy,tintBuffer,texel),shade=geologyFaceLight(r,wx,wy,lightD);
   var rim=1+(hard?.16:.20)*Math.exp(Math.min(lightD,0)/(hard?9:14));
 
   im.data[i]=tint[0]*shade*rim;im.data[i+1]=tint[1]*shade*rim;im.data[i+2]=tint[2]*shade*rim;
@@ -112,14 +112,16 @@ function evictStreamEntry(e){
 // Sample the complete preview under the tile clip and retain it along a
 // streamed tile's edges. Both paths use the same world-to-preview transform.
 var rockTileFeatherMasks=[],rockTileScratch=null;
-function terrainTileMask(hard){
- var kind=hard?1:0;if(rockTileFeatherMasks[kind])return rockTileFeatherMasks[kind];
- var side=128,fade=hard?4:6,c=newCanvas(side,side),g=c.getContext('2d');
+function terrainTileMask(hard,detail){
+ var kind=detail?2:hard?1:0;if(rockTileFeatherMasks[kind])return rockTileFeatherMasks[kind];
+ // Keep the broad transition for coarse prefetch; do not soften a resolved silhouette.
+ var side=detail?256:128,fade=detail?1.35:hard?4:6,hold=detail?0:.012,
+     c=newCanvas(side,side),g=c.getContext('2d');
  for(var axis=0;axis<2;axis++){
   var gr=g.createLinearGradient(0,0,axis?0:side,axis?side:0);
-  gr.addColorStop(0,'#0000');gr.addColorStop(.012,'#0000');
+  gr.addColorStop(0,'#0000');if(hold)gr.addColorStop(hold,'#0000');
   gr.addColorStop(fade/side,'#000');gr.addColorStop(1-fade/side,'#000');
-  gr.addColorStop(.988,'#0000');gr.addColorStop(1,'#0000');
+  if(hold)gr.addColorStop(1-hold,'#0000');gr.addColorStop(1,'#0000');
   g.globalCompositeOperation=axis?'destination-in':'source-over';
   g.fillStyle=gr;g.fillRect(0,0,side,side);
  }
@@ -128,7 +130,8 @@ function terrainTileMask(hard){
 function featherStreamedRock(e,texture){
  var rock=e.parentRock;
  if(!rock||!rock.preview||rock.preview.width<=2)return texture;
- var w=texture.width,h=texture.height,out=newCanvas(w,h),g=out.getContext('2d'),mask=terrainTileMask(rock.ice||rock.mine);
+ var w=texture.width,h=texture.height,detail=Math.min(w/e.w,h/e.h)>=.65,
+     out=newCanvas(w,h),g=out.getContext('2d'),mask=terrainTileMask(rock.ice||rock.mine,detail);
  // Clip is the output bounds, not a cropped source region that clamps interpolation.
  g.drawImage(rock.preview,(rock.ox-e.ox)*w/e.w,(rock.oy-e.oy)*h/e.h,rock.w*w/e.w,rock.h*h/e.h);
  g.globalCompositeOperation='destination-out';g.drawImage(mask,0,0,w,h);

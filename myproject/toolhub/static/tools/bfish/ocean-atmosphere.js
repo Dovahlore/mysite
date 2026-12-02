@@ -9,50 +9,127 @@ var SHAFT_REAR_ROUTES={
  '第三层：深渊顶板':['深渊入口','火山烟囱'],
  '冰下神庙上层石基':['东侧回升井']
 };
+// Rendering only. PORTAL_FRAGMENT_AUDIT still consumes the original map.
+var EXTRA_SHAFT_REARS={
+ // These late-assembled formations each contain a measured stretch of
+ // the same mapped tunnel with an original solid roof and a real cut.
+ '暮光断崖':['水母大门','火山斜谷'],
+ '冰下神庙前庭遗址':['火山斜谷','火山侧洞'],
+ '珊瑚穿礁岛':['珊瑚穿礁'],
+ '深层火山':['熔岩顺流管'],
+ '熔岩管外壳':['火山烟囱','熔岩顺流管']
+};
 var SHAFT_REARS=[];
-function bakeShaftRear(r,route,a,b){
- var pad=route.r+64,left=Math.max(r.wx0,Math.min(a[0],b[0])-pad),right=Math.min(r.wx1,Math.max(a[0],b[0])+pad),
-     top=Math.max(r.wy0,Math.min(a[1],b[1])-pad),bottom=Math.min(r.wy1,Math.max(a[1],b[1])+pad);
- if(left>=right||top>=bottom)return;
- var dx=b[0]-a[0],dy=b[1]-a[1],length2=dx*dx+dy*dy;
- if(!length2)return;
- // The western return shaft continues between overlapping shelves. Its
- // short upper lip needs a tighter fade, while the exterior still stays
- // clear wherever the original shelf had no material.
- var entryFade=r.name==='第二层：蓝潮断层'&&route.name==='西侧返程井'?112:330;
- var w=right-left,h=bottom-top,c=newCanvas(Math.ceil(w/6),Math.ceil(h/6)),g=c.getContext('2d'),
-     im=g.createImageData(c.width,c.height),base=Object.assign({},r,{caves:[],rectCuts:[]}),tint=[0,0,0],visible=false;
- for(var y=0;y<c.height;y++)for(var x=0;x<c.width;x++){
-  var wx=left+(x+.5)*w/c.width,wy=top+(y+.5)*h/c.height,
-      u=clamp(((wx-a[0])*dx+(wy-a[1])*dy)/length2,0,1),
-      toAxis=Math.hypot(wx-a[0]-u*dx,wy-a[1]-u*dy),cross=oceanEase(0,118,pad-toAxis);
-  if(!cross)continue;
-  var inward=-rkField(base,wx-r.ax,wy-r.ay),mouth=oceanEase(4,entryFade,inward);
-  if(!mouth)continue;
-  var rgba=geologyTint(r,wx,wy,tint),phase=wy*.017+wx*.0028+Math.sin(wx*.005)*1.5,
-      stratum=Math.sin(phase),splinter=Math.sin(phase*2.48+Math.sin(wx*.012)),
-      ledge=Math.max(0,splinter-.48)*Math.max(0,Math.sin(wx*.009+wy*.002)),
-      light=.348+.065*(1-mouth)+.034*stratum+.018*splinter+.090*ledge,i=4*(y*c.width+x);
-  im.data[i]=rgba[0]*light;im.data[i+1]=rgba[1]*light+3;im.data[i+2]=rgba[2]*light+10;
-  im.data[i+3]=Math.round(255*cross*mouth*.96);visible=true;
+// Neighbouring hosts and segments share a tile raster. We blend by depth
+// inside each solid instead of drawing one independently faded rectangle
+// over another; that turns an internal overlap into one continuous wall.
+function shaftRearGrid(){
+ var stride=480,halo=12,tiles=new Map();
+ for(var host of RK_list)for(var name of new Set((SHAFT_REAR_ROUTES[host.name]||[]).concat(EXTRA_SHAFT_REARS[host.name]||[]))){
+  var route=WORLD_ROUTES.find(q=>q.name===name);if(!route)continue;
+  var raw=Object.assign({},host,{caves:[],rectCuts:[]});
+  for(var j=1;j<route.points.length;j++){
+   var a=route.points[j-1],b=route.points[j],dx=b[0]-a[0],dy=b[1]-a[1],length2=dx*dx+dy*dy;
+   if(!length2)continue;
+   var pad=route.r+58,left=Math.max(host.wx0,Math.min(a[0],b[0])-pad),right=Math.min(host.wx1,Math.max(a[0],b[0])+pad),
+       top=Math.max(host.wy0,Math.min(a[1],b[1])-pad),bottom=Math.min(host.wy1,Math.max(a[1],b[1])+pad);
+   if(left>=right||top>=bottom)continue;
+   var seg={x:a[0],y:a[1],dx,dy,inv:1/length2,pad,left,right,top,bottom};
+   for(var gy=Math.floor((top-halo)/stride);gy<=Math.floor((bottom+halo)/stride);gy++)for(var gx=Math.floor((left-halo)/stride);gx<=Math.floor((right+halo)/stride);gx++){
+    var key=gy*1024+gx,tile=tiles.get(key);
+    if(!tile){tile={x:gx*stride,y:gy*stride,side:stride,hosts:new Map()};tiles.set(key,tile);}
+    var entry=tile.hosts.get(host);
+    if(!entry){entry={host,raw,cuts:null,segments:[]};tile.hosts.set(host,entry);}
+    entry.segments.push(seg);
+   }
+  }
  }
- if(!visible)return;g.putImageData(im,0,0);SHAFT_REARS.push({left,top,right,bottom,c,route:route.name});
+ return tiles;
+}
+async function bakeShaftRearTile(tile,step){
+ var side=tile.side,res=side/step,pad=2,halo=pad*step,imSide=res+pad*2,left=tile.x,top=tile.y,right=left+side,bottom=top+side,
+     im=new ImageData(imSide,imSide),hosts=[...tile.hosts.values()],
+     tint=[0,0,0],grain=[0,0,0],tone=[0,0,0],minX=imSide,minY=imSide,maxX=-1,maxY=-1,deadline=performance.now()+9;
+ for(var e of hosts)e.cuts=typeof portalLocalRock==='function'?portalLocalRock(e.host,left-halo,top-halo,right+halo,bottom+halo):e.host;
+ var rowDepth=new Float32Array(hosts.length),rowCross=new Float32Array(hosts.length);
+ for(var y=0;y<imSide;y++){
+  if(performance.now()>=deadline){await bootYield();deadline=performance.now()+9;}
+  var wy=top+(y+.5-pad)*step;
+  for(var x=0;x<imSide;x++){
+   var wx=left+(x+.5-pad)*step,alpha=0,deepest=0,nextDeepest=0;
+   for(var h=0;h<hosts.length;h++){
+    rowDepth[h]=0;
+    var e=hosts[h],r=e.host,depth=0;
+    for(var s of e.segments){
+     if(wx<s.left||wx>s.right||wy<s.top||wy>s.bottom)continue;
+     var rx=wx-s.x,ry=wy-s.y,u=clamp((rx*s.dx+ry*s.dy)*s.inv,0,1);
+     depth=Math.max(depth,s.pad-Math.hypot(rx-u*s.dx,ry-u*s.dy));
+    }
+    if(depth<=0)continue;
+    var inward=-rkField(e.raw,wx-r.ax,wy-r.ay);
+    if(inward<=4)continue; // Never shade water outside the original rock union.
+    var carved=rkField(e.cuts,wx-r.ax,wy-r.ay);
+    if(carved<=-31)continue;
+    rowDepth[h]=inward;
+    rowCross[h]=oceanEase(0,46,depth)*oceanEase(-31,1,carved);
+    var support=inward*rowCross[h];
+    if(support>deepest){nextDeepest=deepest;deepest=support;}else nextDeepest=Math.max(nextDeepest,support);
+   }
+   var weight=0,red=0,green=0,blue=0,lip=lerp(82,29,oceanEase(7,42,nextDeepest));
+   for(var h=0;h<hosts.length;h++){
+    var inward=rowDepth[h];
+    if(!inward)continue;
+    var r=hosts[h].host,
+        a=rowCross[h]*oceanEase(4,lip,inward);
+    if(a<=.001)continue;
+    alpha=Math.max(alpha,a);
+    var w=a*oceanEase(0,285,inward)*.91+a*.09,
+        rgba=geologyTint(r,wx,wy,tint),dip=wy*.018+wx*.0018+Math.sin(wx*.0033)*1.65,
+        fold=Math.sin(dip)*.027+Math.sin(dip*2.52+Math.sin(wx*.021))*.017,
+        light=(r.ice?.39:.405)+fold;
+    cavernMaterialColor(r,null,wx,wy,step,rgba[0]*light+2,rgba[1]*light+7,rgba[2]*light+13,tone,grain);
+    red+=tone[0]*w;green+=tone[1]*w;blue+=tone[2]*w;weight+=w;
+   }
+   if(!weight)continue;
+   var i=4*(y*imSide+x);im.data[i]=red/weight;im.data[i+1]=green/weight;im.data[i+2]=blue/weight;
+   var opacity=Math.round(255*alpha);
+   if(!opacity)continue;
+   im.data[i+3]=opacity;
+   minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);
+  }
+ }
+ if(maxX<0)return;
+ // Trim never-sampled transparent regions while retaining a filtering
+ // margin and the original grid origin. Sparse arches cost less RAM.
+ minX=Math.max(0,minX-2);minY=Math.max(0,minY-2);
+ maxX=Math.min(imSide-1,maxX+2);maxY=Math.min(imSide-1,maxY+2);
+ var c=newCanvas(maxX-minX+1,maxY-minY+1),drawX=left+(minX-pad)*step,drawY=top+(minY-pad)*step;
+ c.getContext('2d').putImageData(im,-minX,-minY,minX,minY,c.width,c.height);
+ SHAFT_REARS.push({left,top,right,bottom,c,drawX,drawY,step});
 }
 var bakeBeforeShaftRears=bakeBackgrounds;
 bakeBackgrounds=async function(){await bakeBeforeShaftRears();SHAFT_REARS.length=0;
- // Bake the local drift mask independently from faraway chambers on the same
- // long shelf, so the low-resolution cache doesn't smear either set.
+ // The old mine has explicitly authored lower drift masks, independent of
+ // mapped through-passages. Keep them in the unchanged rear draw order.
  for(var host of RK_list)if(host.mineDriftRearPaths)
   await bakeNaturalCavernRear(Object.assign({},host,{cavernRearPaths:host.mineDriftRearPaths}));
- for(var r of RK_list)for(var name of SHAFT_REAR_ROUTES[r.name]||[]){
-  var route=WORLD_ROUTES.find(q=>q.name===name);if(!route)continue;
-  for(var j=1;j<route.points.length;j++)bakeShaftRear(r,route,route.points[j-1],route.points[j]);
-  await bootYield();
- }
+ var mobile=typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches,step=mobile?5:4;
+ for(var tile of shaftRearGrid().values())await bakeShaftRearTile(tile,step);
 };
 function drawShaftRears(l,t,right,bottom){
- for(var p of SHAFT_REARS)if(p.left<right&&p.right>l&&p.top<bottom&&p.bottom>t)
-  ctx.drawImage(p.c,p.left,p.top,p.right-p.left,p.bottom-p.top);
+ var m=ctx.getTransform(),snap=!m.b&&!m.c&&m.a>0&&m.d>0;
+ for(var p of SHAFT_REARS)if(p.left<right&&p.right>l&&p.top<bottom&&p.bottom>t){
+  var lx=p.left,ty=p.top,rx=p.right,by=p.bottom;
+  if(snap){
+   // Adjacent fractional source-over clips would turn 50%+50% into 75%
+   // opacity along the tile line. Use one shared device-pixel edge,
+   // sampling the overlapping halo for the subpixel part of each tile.
+   lx=(Math.round(lx*m.a+m.e)-m.e)/m.a;rx=(Math.round(rx*m.a+m.e)-m.e)/m.a;
+   ty=(Math.round(ty*m.d+m.f)-m.f)/m.d;by=(Math.round(by*m.d+m.f)-m.f)/m.d;
+  }
+  ctx.save();ctx.beginPath();ctx.rect(lx,ty,rx-lx,by-ty);ctx.clip();
+  ctx.drawImage(p.c,p.drawX,p.drawY,p.c.width*p.step,p.c.height*p.step);ctx.restore();
+ }
 }
 function drawLivingSky(time,left,right,top){
  ctx.save();ctx.clip();var sky=ctx.createLinearGradient(0,Math.min(top,-1700),0,0);sky.addColorStop(0,'#477fae');sky.addColorStop(.55,'#86c4df');sky.addColorStop(.86,'#c9e6e9');sky.addColorStop(1,'#e4eee4');ctx.fillStyle=sky;ctx.fillRect(left,top,right-left,-top+30);
