@@ -711,7 +711,12 @@ drawOceanRelief=function(time){
  reliefBeforeShallowScenery(time);drawShallowKelp(time,true);
  if(cam.y-H/(2*cam.z)>3500||cam.x>19400)return;
  ctx.save();var left=cam.x-W/(2*cam.z)-1500,right=cam.x+W/(2*cam.z)+1500;
+ // This decorative surface ribbon crosses the wreck's silhouette; it has
+ // no connection to a hatch. Keep the neighboring open-water ribbons,
+ // and let the independent aperture-checked cave light pass do its job.
+ var wreckRibbon=Math.floor(SHALLOW_WRECK.x/1700)*1700;
  for(var x=Math.floor(left/1700)*1700;x<right;x+=1700){
+  if(x===wreckRibbon)continue;
   var gradient=ctx.createLinearGradient(0,0,0,3500);gradient.addColorStop(0,'rgba(205,248,203,.075)');gradient.addColorStop(1,'rgba(205,248,203,0)');ctx.fillStyle=gradient;
   ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+100,0);ctx.lineTo(x+850,3500);ctx.lineTo(x+150,3500);ctx.closePath();ctx.fill();
  }
