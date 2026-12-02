@@ -16,6 +16,10 @@ function bakeShaftRear(r,route,a,b){
  if(left>=right||top>=bottom)return;
  var dx=b[0]-a[0],dy=b[1]-a[1],length2=dx*dx+dy*dy;
  if(!length2)return;
+ // The western return shaft continues between overlapping shelves. Its
+ // short upper lip needs a tighter fade, while the exterior still stays
+ // clear wherever the original shelf had no material.
+ var entryFade=r.name==='第二层：蓝潮断层'&&route.name==='西侧返程井'?112:330;
  var w=right-left,h=bottom-top,c=newCanvas(Math.ceil(w/6),Math.ceil(h/6)),g=c.getContext('2d'),
      im=g.createImageData(c.width,c.height),base=Object.assign({},r,{caves:[],rectCuts:[]}),tint=[0,0,0],visible=false;
  for(var y=0;y<c.height;y++)for(var x=0;x<c.width;x++){
@@ -23,7 +27,7 @@ function bakeShaftRear(r,route,a,b){
       u=clamp(((wx-a[0])*dx+(wy-a[1])*dy)/length2,0,1),
       toAxis=Math.hypot(wx-a[0]-u*dx,wy-a[1]-u*dy),cross=oceanEase(0,118,pad-toAxis);
   if(!cross)continue;
-  var inward=-rkField(base,wx-r.ax,wy-r.ay),mouth=oceanEase(4,330,inward);
+  var inward=-rkField(base,wx-r.ax,wy-r.ay),mouth=oceanEase(4,entryFade,inward);
   if(!mouth)continue;
   var rgba=geologyTint(r,wx,wy,tint),phase=wy*.017+wx*.0028+Math.sin(wx*.005)*1.5,
       stratum=Math.sin(phase),splinter=Math.sin(phase*2.48+Math.sin(wx*.012)),
@@ -36,6 +40,10 @@ function bakeShaftRear(r,route,a,b){
 }
 var bakeBeforeShaftRears=bakeBackgrounds;
 bakeBackgrounds=async function(){await bakeBeforeShaftRears();SHAFT_REARS.length=0;
+ // Bake the local drift mask independently from faraway chambers on the same
+ // long shelf, so the low-resolution cache doesn't smear either set.
+ for(var host of RK_list)if(host.mineDriftRearPaths)
+  await bakeNaturalCavernRear(Object.assign({},host,{cavernRearPaths:host.mineDriftRearPaths}));
  for(var r of RK_list)for(var name of SHAFT_REAR_ROUTES[r.name]||[]){
   var route=WORLD_ROUTES.find(q=>q.name===name);if(!route)continue;
   for(var j=1;j<route.points.length;j++)bakeShaftRear(r,route,route.points[j-1],route.points[j]);
