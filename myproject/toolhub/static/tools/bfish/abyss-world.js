@@ -15,7 +15,12 @@ RK_init=function(){
  ABYSS_WORLD.iceFoot=ice;RK_list.push(ice);
  var glacier=expansionRock('第三层冰光洞穴陆架',25200,9100,[0,0,1850,720,300],[-1450,-300,650,1350,150,730],true);
  icePaths.push({p:[[22400,8850],[23900,8750],[24800,9040],[25800,8840],[27400,9100]],r:330},{p:[[24500,8500],[24800,9040],[25100,9700],[25500,10400]],r:250});
- addCavernRearPaths(ice,icePaths.slice(2,6));addCavernRearPaths(glacier,icePaths.slice(6));
+ // The western horizontal approach is cut through both overlapping ice
+ // formations. Register its actual carve on each host; their original
+ // uncarved silhouettes keep the mouth open to the surrounding sea.
+ addCavernRearPaths(olderIce,[icePaths[0]]);
+ addCavernRearPaths(ice,[icePaths[0],...icePaths.slice(2,6)]);
+ addCavernRearPaths(glacier,icePaths.slice(6));
  for(var n=0;n<4;n++)glacier.blobs.push(-1700+Math.sin(n*2)*130,-580+n*380,330+(n%2)*100);
  ABYSS_WORLD.iceShelf=glacier;RK_list.push(glacier);
  RK_list.forEach(function(r){if(r.ship||r.name==='冰冠主冰盖'||r.wx1<23000||r.wy0>10700)return;icePaths.forEach(p=>carvePath(r,p.p,p.r));});
