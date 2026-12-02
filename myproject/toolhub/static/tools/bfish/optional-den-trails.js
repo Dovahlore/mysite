@@ -20,6 +20,27 @@ var DEN_TRAILS={
             spur:[[10320,11130],[10200,11530],[10070,11550]],tint:'#d8caa8',roomR:210},
  'ice-secret':{path:[[25500,3200],[25820,3130],[26100,3020],[26280,3070],[26320,3270],[26570,3250]],width:96,tint:'#c0eafa'}
 };
+// Explicit rear-wall ownership for the authored pockets. Do not derive this
+// list from every carve on a rock: open reefs and other notches remain water.
+var DEN_REAR_HOSTS={
+ heart:['第一层：珊瑚大陆架'],
+ east:['第二层：蓝潮断层'],
+ 'vault-0':['第三层：深渊顶板']
+};
+var WHALE_REAR_CHAMBERS=[
+ {p:[[12100,10800],[11400,10700]],r:220},{p:[[11400,10700]],r:330},
+ {p:[[13800,11500],[14500,10800]],r:210},{p:[[14500,10800]],r:330},
+ {p:[[11400,11500]],r:390},{p:[[12900,10800]],r:390},{p:[[14900,11500]],r:390}
+];
+function attachDenRear(id,trail,center,radius){
+ var names=DEN_REAR_HOSTS[id];if(!names)return;
+ var specs=[{p:trail.path,r:trail.width},{p:[center],r:radius}];
+ if(trail.spur)specs.push({p:trail.spur,r:trail.width*.9});
+ for(var name of names){
+  var host=RK_list.find(r=>r.name===name);
+  if(host)addCavernRearPaths(host,specs);
+ }
+}
 var denInitBeforeTrails=RK_init;
 RK_init=function(){
  denInitBeforeTrails();
@@ -27,7 +48,7 @@ RK_init=function(){
  if(whale){
   if(whale.chartCutLength==null)whale.chartCutLength=whale.caves.length;
   WHALE_GALLERIES.forEach(g=>carvePath(whale,g.p,g.r));
-  if(typeof addCavernRearPaths==='function')addCavernRearPaths(whale,[{p:MAZE_ROUTE.points,r:MAZE_ROUTE.r}].concat(WHALE_GALLERIES));
+  if(typeof addCavernRearPaths==='function')addCavernRearPaths(whale,[{p:MAZE_ROUTE.points,r:MAZE_ROUTE.r}].concat(WHALE_GALLERIES,WHALE_REAR_CHAMBERS));
   whale.surfaceCache=null;whale.rearUnderlay=null;rkBake(whale);
  }
  Object.keys(DEN_TRAILS).forEach(function(id){
@@ -53,6 +74,7 @@ RK_init=function(){
    if(x+roomR>=r.wx0&&x-roomR<=r.wx1&&y+roomR>=r.wy0&&y-roomR<=r.wy1)cut([room,room],roomR);
    if(changed){if(r.chartCutLength==null)r.chartCutLength=start;r.surfaceCache=null;r.rearUnderlay=null;rkBake(r);}
   });
+  attachDenRear(id,t,room,roomR);
   if(!t.target){RK_chambers.push({x:d.x,y:d.y,r:d.r});return;}
   var shelf=RK_list.find(r=>r.name==='第二层：蓝潮断层');
   if(shelf){
@@ -104,3 +126,18 @@ drawExpeditionWorld=function(time){
 function surveyedRock(r){
  return r.chartCutLength==null?r:Object.assign({},r,{caves:r.caves.slice(0,r.chartCutLength)});
 }
+
+// The optional lower temple chapel has one authored cutout and an angled
+// approach. Register its real slab behind the existing decorated foreground.
+var terrainBeforeSanctumRear=RK_init;
+RK_init=function(){
+ terrainBeforeSanctumRear();
+ var temple=LOST_REALMS.temple,link=LOST_REALMS.links[4];
+ if(temple&&link)addCavernRearPaths(temple,[link]);
+};
+var bakeBeforeSanctumRear=bakeBackgrounds;
+bakeBackgrounds=async function(){
+ await bakeBeforeSanctumRear();await bootYield();
+ var temple=LOST_REALMS.temple;
+ if(temple)await bakeAuthoredCavernRear(temple,{x0:22810,x1:26590,y0:15830,y1:16770},'temple-sanctum');
+};
