@@ -29,6 +29,10 @@ RK_init=function(){originalVolcanicRoutes.forEach(original=>{var path=WORLD_ROUT
  var mine=architecturalRock('西部沉没矿井陆架',2800,5650,[0,0,2600,1300,250,-800,-1150,1700,350,120,-2000,-400,800,800,180,2100,500,900,850,180],'mine');LOST_REALMS.mine=mine;rockBounds(mine);RK_list.push(mine);
  var mineRooms=[[2200,5100,1250,420,45],[4600,6100,1000,430,50],[1800,6100,650,400,45],[2700,5550,260,1200,35]],minePaths=[{p:[[-300,5050],[2200,5100],[3700,5200],[6700,5300]],r:260},{p:[[2200,5100],[2500,5700],[4600,6100],[6900,6300]],r:260},{p:[[1800,6100],[2700,6500],[3500,7200]],r:245},{p:[[2700,4000],[2700,5100],[2700,6500],[2700,7200]],r:250}];LOST_REALMS.mineRooms=mineRooms;
  carveArchitecture(mineRooms,minePaths,RK_list.filter(r=>!r.ship&&!r.ice&&r.wx0<7200&&r.wy1>3900&&r.wy0<7600));
+ // These two lower drifts are also cut into the next shelf. Register only
+ // those authored branches, not every dent or open seam under the mine.
+ var lowerMineShelf=RK_list.find(r=>r.name==='第二层：蓝潮断层');
+ if(lowerMineShelf)lowerMineShelf.mineDriftRearPaths=minePaths.slice(2);
  if(!DEN_DEFS.some(d=>d.id==='temple-sanctum'))DEN_DEFS.push({id:'temple-sanctum',name:'神庙隐秘圣所',x:24800,y:16300,entry:[26700,17800],r:220,min:75,size:30,rock:temple});
  SITES.forEach(p=>{if(p.name==='熔火前哨'){p.x=VOLCANO.x;p.y=VOLCANO.y-500;}});
  if(!SITES.some(p=>p.name==='冰下神庙'))SITES.push({x:23500,y:14500,name:'冰下神庙',sub:'沉没的神秘文明',color:'#95d6d5'});
