@@ -1,13 +1,13 @@
 /* Collapsed basalt caldera, fossilized flow ledges and active vent lighting.
    The wide caldera and side lookout are scenery/terrain. The central jet
-   and the tube use the existing volcano phase and damage envelopes. */
+   have independent hazards with a shared, clearly telegraphed pressure cycle. */
 var CALDERA={
  rock:null,lookout:[13430,13240],
  galleries:[
   {name:'西侧入山拱洞',p:[[11900,12740],[12450,12780],[12900,12930],[13190,13210],[13430,13240],[13775,13435],[14120,13472],[14700,13465]],r:180},
   {name:'东侧坍塌破口',p:[[18160,13320],[17600,13240],[17050,13180],[16680,12950],[16140,12880],[15680,13055],[15170,13105],[14700,13025]],r:204}
  ],
- bands:[],glow:null,soot:null
+ bands:[],glow:null,soot:null,strongDamage:60,lastBurst:null
 };
 var terrainBeforeCaldera=RK_init;
 RK_init=function(){
@@ -19,12 +19,15 @@ RK_init=function(){
  r.blobs=[
   -2440,1790,1130,-1810,1450,1200,-740,1670,1500,650,1740,1550,1930,1500,1240,2530,1680,1080,
   -1980,620,710,-1545,340,780,-1170,-85,725,-875,-720,645,-675,-1320,565,-625,-1620,445,
-  625,-1270,480,910,-940,560,1160,-550,635,1620,-65,670,2050,460,735
+  730,-1670,459,1080,-1250,435,625,-1270,480,910,-940,560,1160,-550,635,1620,-65,670,2050,460,735
  ];
  r.boxes=[-1420,1190,1210,515,280,1490,1230,1350,515,330];r.terrainWave=[53,1.05];r.organic=22;r.k=99;r.tint=[89,64,65];
- var basin=[{p:[[14700,11500],[14700,12200]],r:610},
-            {p:[[14700,12110],[14700,12610]],r:486},
-            {p:[[14700,12590],[14700,13040]],r:298},
+ var basin=[{p:[[14700,11500],[14700,12200]],r:668},
+            {p:[[14700,12110],[14700,12510]],r:562},
+            {p:[[14700,12510],[14700,12610]],r:479},
+            {p:[[14700,12590],[14700,12735],[14770,12825]],r:438},
+            {p:[[14770,12825],[14700,12930]],r:342},
+            {p:[[14700,12850],[14700,13040]],r:298},
             {p:[[14700,12970],[14700,14900]],r:248}];
  var chamber={p:[CALDERA.lookout],r:304};
  // Leave original current + chimney lines, but reopen their clearance in
@@ -63,6 +66,10 @@ function calderaHalo(size,colors){
 var bakeBeforeCaldera=bakeBackgrounds;
 bakeBackgrounds=async function(){
  await bakeBeforeCaldera();await bootYield();
+ // The legacy generic vent sprite is a black cone with a flat yellow
+ // oval. The shifted world used exactly these three marker vents. Drop
+ // those obsolete decals/spawn markers, leaving any unrelated vents alone.
+ VENTS=VENTS.filter(v=>![[0,200],[-800,1100],[1000,1100]].some(([dx,dy])=>v.x===VOLCANO.x+dx&&v.y===VOLCANO.y+dy));
  CALDERA.glow=calderaHalo(256,[[0,'rgba(255,199,102,.95)'],[.12,'rgba(255,113,49,.81)'],[.44,'rgba(199,51,32,.39)'],[.74,'rgba(141,27,31,.14)'],[1,'rgba(117,27,31,0)']]);
  CALDERA.soot=calderaHalo(128,[[0,'rgba(17,15,26,.82)'],[.4,'rgba(25,20,25,.54)'],[1,'rgba(24,15,25,0)']]);
  CALDERA.bands.length=0;
@@ -76,6 +83,62 @@ bakeBackgrounds=async function(){
  }
 
 };
+function calderaStrongZone(x,y){
+ return Math.abs(x-VOLCANO.x)<173&&y>VOLCANO.y-1150&&y<VOLCANO.y+350;
+}
+var resetBeforeCaldera=resetGame;
+resetGame=function(){resetBeforeCaldera();CALDERA.lastBurst=null;};
+function updateCalderaHazards(){
+ var p=volcanoPhase(),x=player.x,y=player.y,c=VOLCANO;
+ if(!p.active)return;
+ if(calderaStrongZone(x,y)){
+  var n=Math.floor(survivalTime/c.period);
+  // A shield absorbs this pulse. Spawn protection and prior invulnerability
+  // do not silently consume the hit; damage is still capped to one per pulse.
+  if(CALDERA.lastBurst!==n&&player.alive&&!(player.spawnProt>0)&&!(player.invulnTimer>0)){
+   CALDERA.lastBurst=n;hurtEnvironment('火山强喷发',CALDERA.strongDamage);V6.thermal=1;
+  }
+ }else if(y>c.y+990&&y<c.y+1280&&x>c.x-1900&&x<c.x+2100){
+  hurtEnvironment('熔岩管灼伤',26);V6.thermal=1;
+ }
+}
+function drawCalderaJet(g,p,t){
+ var x=VOLCANO.x,tip=VOLCANO.y-(p.active?1180:p.warning?730:345),base=VOLCANO.y+360;
+ var width=p.active?165:p.warning?85:54,len=base-tip;
+ var core=g.createLinearGradient(0,base,0,tip);
+ core.addColorStop(0,'rgba(231,89,33,0)');
+ core.addColorStop(.15,p.active?'rgba(255,173,75,.88)':'rgba(237,119,57,.48)');
+ core.addColorStop(.32,p.active?'rgba(255,151,56,.95)':'rgba(252,132,45,.65)');
+ core.addColorStop(.57,p.active?'rgba(249,91,36,.76)':'rgba(225,70,26,.33)');
+ core.addColorStop(.84,p.active?'rgba(207,63,34,.27)':'rgba(153,49,29,.10)');
+ core.addColorStop(1,'rgba(165,44,24,0)');
+ g.save();g.globalCompositeOperation='screen';
+ for(var j=0;j<3;j++){
+  g.beginPath();var offset=(j-1)*width*.09;
+  for(var side of [-1,1]){
+   for(var k=0;k<=22;k++){
+    var h=(side<0?k:22-k)/22,py=base-h*len;
+    var ripple=Math.sin(h*22-t*6.1+j*1.28)*.14+Math.sin(h*39-t*8.7+side*.8)*.07;
+    var spread=(.35+.66*Math.sin(Math.PI*h*.89))*(1-.52*h)*(1-j*.19);
+    var bend=Math.sin(h*10.6-t*3.1)*(.16+ .07*j)*width*h;
+    var px=x+offset+bend+side*width*spread*(.98+ripple);
+    if(side<0&&k===0)g.moveTo(px,py);else g.lineTo(px,py);
+   }
+  }
+  g.closePath();g.globalAlpha=[.77,.56,.53][j];g.fillStyle=core;g.fill();
+ }
+ // Warm particulate jets and streaks soften the outline; the calm mode
+ // resembles local flickering rather than a broad light beam.
+ for(var i=0;i<(p.active?25:10);i++){
+  var q=(t*(p.active?.83:.54)+i*.141)%1,
+      spread=(.28+q*.6)*width,drift=Math.sin(i*11.3+t*5+q*5)*spread,
+      sy=base-q*len*.97,sx=x+drift,w=4+(i%4)*2,hl=14+(i%5)*7;
+  g.globalAlpha=Math.sin(Math.PI*q)*(p.active?.40:.26);
+  g.strokeStyle=i%3?'#f8ad54':'#ffd68e';g.lineWidth=w;g.lineCap='round';
+  g.beginPath();g.moveTo(sx,sy);g.quadraticCurveTo(sx+4,sy-hl*.5,sx-5,sy-hl);g.stroke();
+ }
+ g.restore();
+}
 function calderaVisible(){
  return CALDERA.glow&&Math.abs(cam.x-VOLCANO.x)<W/(2*cam.z)+4050&&Math.abs(cam.y-13900)<H/(2*cam.z)+2780;
 }
@@ -85,6 +148,7 @@ function drawCalderaRelief(time){
      strength=phase.active?.93:phase.warning?.48+.32*(phase.phase/r.warning):.24,
      timePhase=survivalTime;
  p.save();
+ drawCalderaJet(p,phase,timePhase);
  p.globalCompositeOperation='screen';
  p.globalAlpha=.12+strength*.29;
  p.drawImage(CALDERA.glow,x-1300,y-620,2600,2060);
@@ -151,5 +215,10 @@ drawOceanRelief=function(t){reliefBeforeCaldera(t);drawCalderaRelief(t);};
 var expeditionBeforeCaldera=drawExpeditionWorld;
 drawExpeditionWorld=function(t){
  expeditionBeforeCaldera(t);if(!calderaVisible())return;
- drawCalderaRim(t,volcanoPhase());
+ var phase=volcanoPhase();drawCalderaRim(t,phase);
+ if(Math.abs(player.x-VOLCANO.x)>1300||player.y<VOLCANO.y-1720||player.y>VOLCANO.y+730)return;
+ if(!phase.warning&&!phase.active)return;
+ var title=phase.warning?'火山口蓄压：'+Math.max(0,VOLCANO.warning-phase.phase).toFixed(1)+' 秒后强喷发':'强喷发 · 火柱 −60 饱食';
+ ctx.save();ctx.font='600 15px sans-serif';ctx.textAlign='center';ctx.fillStyle=phase.warning?'#ffd39b':'#ffb589';ctx.strokeStyle='#251727';ctx.lineWidth=4;
+ ctx.strokeText(title,VOLCANO.x,VOLCANO.y-1240);ctx.fillText(title,VOLCANO.x,VOLCANO.y-1240);ctx.restore();
 };

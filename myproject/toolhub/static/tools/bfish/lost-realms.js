@@ -1,5 +1,16 @@
 /* Human-built shelves connect the frozen sea, central volcano and western mine. */
 var LOST_REALMS={temple:null,mine:null,rooms:[],mineRooms:[],links:[],facades:[],volcanoShift:{x:-8500,y:600}};
+// Old ore galleries remain the public approach. These lower working levels
+// have separate returns, a locally blocked straight shaft, and a blind sump.
+var MINE_DEPTHS={
+ west:[[1800,6100],[1600,6370],[1590,6680],[1640,7020],[2020,7120],[2390,7110],[2700,7070]],
+ east:[[2700,6500],[2930,6710],[3150,6930],[3160,7240],[3070,7460],[2920,7555],[2650,7550]],
+ bypass:[[2020,7120],[1990,7350],[2220,7520],[2460,7520],[2650,7550]],
+ broken:[[2700,7070],[2700,7230],[2700,7530]],
+ secret:[[2460,7520],[2330,7590],[2140,7570],[1940,7710],[1770,7830],[1770,8040],[2120,8100]],
+ chamber:[2120,8100],radius:192,
+ rock:null,collapse:null
+};
 var originalVolcanicRoutes=WORLD_ROUTES.filter(p=>p.name==='火山烟囱'||p.name==='熔岩顺流管').map(p=>({name:p.name,points:p.points.map(q=>q.slice())}));
 function cutRectWorld(r,room){if(!r.rectCuts)r.rectCuts=[];r.rectCuts.push(room[0]-r.ax,room[1]-r.ay,room[2],room[3],room[4]||36);}
 function architecturalRock(name,x,y,boxes,kind){var r=expansionRock(name,x,y,boxes,[],false);r.organic=kind==='mine'?15:5;r.terrainWave=null;r.k=kind==='mine'?45:26;r.tint=kind==='mine'?[83,91,99]:[76,111,117];r[kind]=true;r.rectCuts=[];return r;}
@@ -33,6 +44,29 @@ RK_init=function(){originalVolcanicRoutes.forEach(original=>{var path=WORLD_ROUT
  // those authored branches, not every dent or open seam under the mine.
  var lowerMineShelf=RK_list.find(r=>r.name==='第二层：蓝潮断层');
  if(lowerMineShelf)lowerMineShelf.mineDriftRearPaths=minePaths.slice(2);
+ // Continue the sandstone mine body into the sump; keep the broad public
+ // return shaft at x=3800 and the eastern routes outside the new footprint.
+ mine.boxes.push(-890,1735,1270,1020,332,-770,2350,850,535,275);
+ mine.blobs.push(100,1370,605,-1430,1510,430,-1190,2130,507,275,1880,396);
+ rockBounds(mine);MINE_DEPTHS.rock=mine;
+ var depthTracks=[
+  {p:MINE_DEPTHS.west,r:159},{p:MINE_DEPTHS.east,r:166},
+  {p:MINE_DEPTHS.bypass,r:156},{p:MINE_DEPTHS.broken,r:145},{p:MINE_DEPTHS.secret,r:118},
+  {p:[[1640,7000],[1890,7065]],r:194},{p:[[2520,7520],[2760,7550]],r:185},
+  {p:[MINE_DEPTHS.chamber,MINE_DEPTHS.chamber],r:MINE_DEPTHS.radius}
+ ];
+ for(var r of [mine,lowerMineShelf]){
+  if(!r)continue;
+  if(r.chartCutLength==null)r.chartCutLength=r.caves.length;
+  depthTracks.forEach(q=>carvePath(r,q.p,q.r));
+  r.surfaceCache=null;r.rearUnderlay=null;rkBake(r);
+ }
+ if(lowerMineShelf)lowerMineShelf.mineDriftRearPaths=lowerMineShelf.mineDriftRearPaths.concat(depthTracks);
+ // Face of the old vertical drift gave way. This is actual blocking rock,
+ // not a draw sprite or an invisible hitbox. Two other ramps remain open.
+ var fall=architecturalRock('矿井坍塌断面',2700,7340,[-2,0,151,79,28,79,25,92,48,21],'mine');
+ fall.blobs=[-92,-8,68,58,-29,62,125,33,49,-53,54,43];
+ fall.tint=[72,64,66];fall.organic=15;rkBake(fall);RK_list.push(fall);MINE_DEPTHS.collapse=fall;
  if(!DEN_DEFS.some(d=>d.id==='temple-sanctum'))DEN_DEFS.push({id:'temple-sanctum',name:'神庙隐秘圣所',x:24800,y:16300,entry:[26700,17800],r:220,min:75,size:30,rock:temple});
  SITES.forEach(p=>{if(p.name==='熔火前哨'){p.x=VOLCANO.x;p.y=VOLCANO.y-500;}});
  if(!SITES.some(p=>p.name==='冰下神庙'))SITES.push({x:23500,y:14500,name:'冰下神庙',sub:'沉没的神秘文明',color:'#95d6d5'});

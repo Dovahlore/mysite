@@ -124,7 +124,7 @@ function updateMoray(f,dt){
  if(target&&target!==player&&f.morayState==='strike'&&dist2(f.x,f.y,target.x,target.y)<Math.pow((f.size+target.size)*.4,2)){target.dead=true;f.morayState='return';f.morayCooldown=3.5;}
  if(player.alive&&gameState==='playing'&&dist2(f.x,f.y,player.x,player.y)<Math.pow((f.size+player.size)*.45,2)){
   if(f.size<player.size*CONF.EAT_RATIO){playerEatFish(f);f.dead=true;}
-  else if(f.size>player.size*CONF.KILL_RATIO){if(player.invulnTimer<=0&&player.spawnProt<=0){if(player.buffs.shield>0)consumeShield(f);else playerDie('被洞口海鳗吞掉了');}}
+  else if(f.size>player.size*CONF.KILL_RATIO){if(!playerProtectedFromFish(f)){if(player.buffs.shield>0)consumeShield(f);else playerDie('被洞口海鳗吞掉了');}}
   else if(f.morayState==='strike'){playerBitten(f);f.morayState='return';f.morayCooldown=3.5;}
  }
 }

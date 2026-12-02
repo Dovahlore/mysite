@@ -9,6 +9,16 @@ var CORAL_HINTERLAND={
   {name:'矿脉下巷',p:[[7000,5850],[6830,6070],[6560,6150],[6280,6320],[6050,6400],[5620,6220],[5320,6150],[4600,6100]],r:172},
   {name:'珊瑚斜井',p:[[7340,2870],[7390,3160],[7550,3370],[7810,3490],[7710,3890],[7890,4120],[7680,4520],[7520,4890]],r:154},
  ],
+ // One deliberately sculpted reef hall at the junction of the original
+ // western/eastern main passage and southern loop. These overlapping lobes
+ // cut only the host rock. The original narrow routes remain the throats.
+ hub:[
+  {p:[[7020,5240],[7140,5155],[7320,5150]],r:270},
+  {p:[[7140,5145],[7190,5020]],r:210},
+  {p:[[7325,5210],[7485,5230]],r:160},
+  {p:[[7190,5285],[7280,5362],[7365,5340]],r:163},
+  {p:[[6990,5350],[7085,5285]],r:126}
+ ],
  hidden:[
   {name:'残贝石穴',p:[[7340,5710],[7550,5880],[7530,6110],[7330,6230]],r:102,room:147},
   {name:'盲枝珊瑚孔',p:[[7990,4680],[8020,5000],[8210,5180],[8410,5270]],r:98,room:144}
@@ -53,6 +63,8 @@ RK_init=function(){
   // Public cuts first so the initial immutable survey snapshot includes them.
   if(rock===r)for(var q of keepers)touched=cut(q,rock,true,false)||touched;
   for(var p of routes)touched=cut(p,rock,accepted.has(rock)&&!rock.mine,false)||touched;
+  if(rock===r)for(var lobe of CORAL_HINTERLAND.hub)touched=cut(lobe,rock,true,false)||touched;
+
   if(rock===r){
    // Preserve original secret approach clearances without adding them to the
    // survey or leaving their old thresholds stranded inside the new bridge.

@@ -275,6 +275,7 @@ function updateBiomeHazards(dt){
   var jellies=gateJellies(gate,survivalTime);
   for(var j=0;j<jellies.length;j++)if(dist2(player.x,player.y,jellies[j].x,jellies[j].y)<Math.pow(player.size*.4+jellies[j].r,2))hurtEnvironment('水母蜇伤',FOOD_INFO.jelly.damage);
  }
+ if(window.updateCalderaHazards){updateCalderaHazards(dt);return;}
  var phase=volcanoPhase();
  if(phase.active&&Math.abs(player.x-VOLCANO.x)<170&&player.y>VOLCANO.y-1150&&player.y<VOLCANO.y+350){hurtEnvironment('火山热流',30);V6.thermal=1;}
  if(phase.active&&player.y>VOLCANO.y+990&&player.y<VOLCANO.y+1280&&player.x>VOLCANO.x-1900&&player.x<VOLCANO.x+2100){hurtEnvironment('熔岩管灼伤',26);V6.thermal=1;}

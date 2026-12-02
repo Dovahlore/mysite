@@ -11,7 +11,10 @@ var DEN_TRAILS={
  pearl:{path:[[6280,6510],[6220,7150],[5580,7170],[5480,7520],[5920,7610],[6230,7540]],width:132,
         spur:[[5480,7520],[5140,7450]],tint:'#c5b4e0',roomR:207,target:GIANT_CLAM},
  jade:{path:[[4000,2700],[4000,3470],[3450,3540],[3450,3880],[4160,3890],[4350,3700],[4700,3680]],width:105,
-       spur:[[3450,3540],[2980,3540],[2830,3670]],tint:'#b0dbbe'},
+       spur:[[3450,3540],[2980,3540],[2830,3670]],tint:'#b0dbbe',
+       // The old west spur now descends around the same central rock and
+       // reconnects inside the bay. Neither limb opens another surface mouth.
+       loop:{p:[[2830,3670],[2820,3790],[2925,3910],[3090,3970],[3250,3970],[3450,3880]],r:124}},
  heart:{path:[[14700,3200],[14750,3550],[15550,3490],[16280,3600],[16220,3930],[15800,3790]],width:110,
         spur:[[15550,3490],[15650,3190]],tint:'#a7d7b7'},
  east:{path:[[8300,6200],[8130,7020],[7590,7200],[7640,7630],[8300,7700],[8480,7420],[8900,7460]],width:125,
@@ -70,7 +73,7 @@ RK_init=function(){
      carvePath(r,[a,b],width);changed=true;
     }
    }
-   cut(t.path,t.width);if(t.spur)cut(t.spur,t.width*.9);
+   cut(t.path,t.width);if(t.spur)cut(t.spur,t.width*.9);if(t.loop)cut(t.loop.p,t.loop.r);
    if(x+roomR>=r.wx0&&x-roomR<=r.wx1&&y+roomR>=r.wy0&&y-roomR<=r.wy1)cut([room,room],roomR);
    if(changed){if(r.chartCutLength==null)r.chartCutLength=start;r.surfaceCache=null;r.rearUnderlay=null;rkBake(r);}
   });

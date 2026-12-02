@@ -58,7 +58,20 @@ async function bakeNaturalCavernRear(r){
        seam=Math.max(0,.055-Math.abs(Math.sin(wx*.0087-wy*(r.ice?.013:.0035)+Math.sin(wy*.015))))*1.05,
        tone=geologyTint(r,wx,wy,tint),light=(r.ice?.44:.415)+slope+seam+.075*(1-lip),
        i=4*(y*c.width+x);
-   if(r.ice){
+   if(r.cavernRearTheme==='ice-crown'){
+    // Compressed ice flows in arcuate strata; restrained seams read as
+    // fractures along a rear cliff, not planar triangles or a second lip.
+    var bending=(wy+123*Math.sin(wx*.00171)+33*Math.sin(wx*.0041+wy*.0034))/176,
+        layer=bending-Math.floor(bending),crest=(1-oceanEase(.018,.112,layer))*.8,
+        compression=(1-oceanEase(.012,.057,Math.abs(layer-.51)))*oceanEase(-.6,.68,Math.sin(wx*.0062+wy*.0017)),
+        fold=Math.sin(bending*2*Math.PI)*.075,
+        crack=(1-oceanEase(.02,.09,Math.abs(Math.sin(wx*.0129-wy*.009+Math.sin(wy*.021)*.25))))*
+              oceanEase(.38,.94,Math.sin(wx*.0029+wy*.008))*lip,
+        glacial=.35+fold+crest*.09+compression*.062+crack*.055;
+    im.data[i]=tone[0]*glacial+2+crack*7;
+    im.data[i+1]=tone[1]*glacial+7+compression*11+crack*13;
+    im.data[i+2]=tone[2]*glacial+15+compression*20+crack*18;
+   }else if(r.ice){
     // Large, slanted prisms on a solid ice background. Keep fracture detail cool and
     // subtler than the foreground ice lip, so it doesn't look collidable.
     var u=(wx+wy*.63)/320,v=(wy-wx*.17)/240,col=Math.floor(u),row=Math.floor(v);
@@ -173,11 +186,11 @@ var bakeBeforeCaverns=bakeBackgrounds;bakeBackgrounds=async function(){await bak
  if(cap)await bakeAuthoredCavernRear(cap,{x0:23390,x1:24460,y0:-45,y1:1140},'ice-cap');
  var mine=LOST_REALMS.mine;
  if(mine)await bakeAuthoredCavernRear(mine,{x0:mine.wx0,x1:mine.wx1,y0:mine.wy0,y1:mine.wy1},'mine');
- // First-shelf hidden bay directly above the western mine: its blind
- // spur, main lower bed and curved mouth are all real collision cuts.
- // The carved-vs-solid mask leaves every genuine opening transparent.
+ // The hidden bay shares its western pocket with the mine approach cut.
+ // Allow the cut to reach its actual rock contour, not this texture's edge.
+ // The original-rock/collision-cut difference still leaves outside water clear.
  var upperShelf=RK_list.find(r=>r.name==='第一层：珊瑚大陆架');
- if(upperShelf)await bakeAuthoredCavernRear(upperShelf,{x0:2750,x1:5070,y0:2830,y1:4320},'coral-shelf');
+ if(upperShelf)await bakeAuthoredCavernRear(upperShelf,{x0:2320,x1:5070,y0:2830,y1:4390},'coral-shelf');
  [['淹没冰洞后壁与通道',ICE_CAVERN],['冰盖空气夹层',Object.assign({},RK_list.find(r=>r.name==='冰冠主冰盖'),{ox:ICE_AIR.x-23900-460,oy:-90,w:920,h:760})]].forEach(function(d){var r=d[1],c=caveSectionArt(r,555,Math.round(555*r.h/r.w));DECOR_CATALOGUE.push({name:d[0],kind:'洞穴剖面',zone:'ice',region:'冰冠海域',canvas:c,width:r.w,height:r.h,note:d[0].includes('空气')?'冰盖内有独立空气层与水面 · 下方水下通道进入':'真实冰体洞腔 · 左右入口与向下支路 · 后壁不透明'});});
 };
 var worldBeforeCeilings=drawExpeditionWorld;drawExpeditionWorld=function(time){worldBeforeCeilings(time);ctx.save();ctx.globalAlpha=1;for(var i=0;i<CEILING_DECORS.length;i++){var p=CEILING_DECORS[i];if(Math.abs(p.x-cam.x)>W/(2*cam.z)+100||p.y>cam.y+H/(2*cam.z)+50||p.y+p.h<cam.y-H/(2*cam.z)-50)continue;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.surfaceAngle||0);ctx.drawImage(p.sprite,-p.w/2,0,p.w,p.h);ctx.restore();}ctx.restore();};

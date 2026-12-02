@@ -1,5 +1,24 @@
 /* Expanded world: upper three seas keep their scale; abyss continues without a floor. */
 var ABYSS_WORLD={fourthTop:12100,fifthTop:18100,bottom:23800,left:null,iceFoot:null,iceShelf:null,paths:[]};
+// The west crown opens from a slender throat into a lens-shaped room.
+// Existing north/east/south routes stay distinct beyond the room's lips.
+var ICE_CROWN_HALL={
+ west:[23350,4600],center:[24310,4680],exits:[[25600,3950],[26000,4750],[24700,5800]],
+ volumes:[
+  {p:[[23470,4600],[23840,4620],[24100,4660]],r:387},
+  {p:[[24060,4650],[24310,4680],[24730,4770]],r:495},
+  {p:[[24540,4790],[24900,4820],[25180,4790]],r:418},
+  {p:[[24420,4940],[24670,5160],[24910,5380]],r:296}
+ ],
+ // These measured isolated slivers were fully surrounded by water, not
+ // part of the roof, dividing buttress or a deliberate collision shelf.
+ chips:[
+  {p:[[23060,4260],[23060,4260]],r:86},
+  {p:[[23560,3690],[23575,3990]],r:95},
+  {p:[[23770,5050],[24250,5070]],r:136},
+  {p:[[24620,5260],[24620,5260]],r:82}
+ ]
+};
 CONF.WORLD_H=ABYSS_WORLD.bottom;
 bakeFloor=function(){for(var i=0;i<FLOOR.length;i++)FLOOR[i]=CONF.WORLD_H+4500;};
 function expansionRock(name,x,y,boxes,blobs,ice){return {name:name,ax:x,ay:y,boxes:boxes||[],blobs:blobs||[],caves:[],k:85,z:ice?3:2,tint:ice?[115,164,188]:[48,66,84],ice:!!ice,organic:ice?16:25,terrainWave:[ice?65:95,.8],hang:false};}
@@ -18,12 +37,26 @@ RK_init=function(){
  // The western horizontal approach is cut through both overlapping ice
  // formations. Register its actual carve on each host; their original
  // uncarved silhouettes keep the mouth open to the surrounding sea.
- addCavernRearPaths(olderIce,[icePaths[0]]);
- addCavernRearPaths(ice,[icePaths[0],...icePaths.slice(2,6)]);
+ // Draw coverage where the west throat and central hall really enter each
+ // of the overlapping hosts. addCavernRearPaths restricts the rear to
+ // pre-carve solid; it does not paint across open water at either mouth.
+ var cathedral=ICE_CROWN_HALL,topShelf=RK_list.find(r=>r.name==='第一层：珊瑚大陆架');
+ var hallRoutes=[icePaths[0],icePaths[3]].concat(cathedral.volumes,cathedral.chips);
+ if(olderIce)olderIce.cavernRearTheme='ice-crown';ice.cavernRearTheme='ice-crown';
+ addCavernRearPaths(olderIce,hallRoutes);
+ addCavernRearPaths(ice,hallRoutes.concat([icePaths[1],icePaths[2],icePaths[4],icePaths[5]]));
+ addCavernRearPaths(topShelf,[{p:[[25000,4800],[25600,3950],[25500,3200]],r:270}].concat(cathedral.volumes));
  addCavernRearPaths(glacier,icePaths.slice(6));
  for(var n=0;n<4;n++)glacier.blobs.push(-1700+Math.sin(n*2)*130,-580+n*380,330+(n%2)*100);
  ABYSS_WORLD.iceShelf=glacier;RK_list.push(glacier);
  RK_list.forEach(function(r){if(r.ship||r.name==='冰冠主冰盖'||r.wx1<23000||r.wy0>10700)return;icePaths.forEach(p=>carvePath(r,p.p,p.r));});
+ // Apply the hall to its true shared geometry, but isolate cleanup to the
+ // two ice forms so neighboring shelf silhouettes elsewhere are untouched.
+ for(var r of [olderIce,ice,topShelf]){
+  if(!r)continue;
+  cathedral.volumes.forEach(q=>carvePath(r,q.p,q.r));
+  if(r!==topShelf)cathedral.chips.forEach(q=>carvePath(r,q.p,q.r));
+ }
  // The left continent occupies a corner, leaving the fourth/fifth central water open.
  var land=expansionRock('西侧远古洞穴大陆架',2600,13500,[0,0,3100,4400,1000], [3100,-700,1900,3000,2000,1650,3300,3400,1400]);
  ABYSS_WORLD.left=land;RK_list.push(land);

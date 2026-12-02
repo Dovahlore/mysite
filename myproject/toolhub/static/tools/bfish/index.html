@@ -1987,7 +1987,7 @@ function newFish(){
   return {
     specIdx: 0, spec: SPECIES[0], size: 10,
     x: 0, y: 0, vx: 0, vy: 0, angle: 0, tailPhase: 0,
-    hunger: 70, state: "wander", fleeTimer: 0,
+    hunger: 70, state: "wander", fleeTimer: 0, playerBiteReadyAt: 0,
     aggroTimer: 0, aggroCd: 0, turnTimer: 0, turnInterval: 2,
     biome: 0, dead: false, inflated: 0, born: -10, lungeT: 0, hx: 0, hy: 0
   };
@@ -2081,7 +2081,7 @@ function spawnFish(avoidPlayer){
   f.state = "wander"; f.fleeTimer = 0; f.lungeT = 0; f.huntT = 0; f.huntCd = rand(0, 6);
   f.aggroTimer = 0; f.aggroCd = rand(0, 4);
   f.turnTimer = 0; f.turnInterval = rand(1, 3.5);
-  f.spriteLeft = null; f.biome = zoneAt(px, py); f.dead = false; f.inflated = 0; f.born = survivalTime;
+  f.spriteLeft = null; f.playerBiteReadyAt = 0; f.biome = zoneAt(px, py); f.dead = false; f.inflated = 0; f.born = survivalTime;
   f.hx = px; f.hy = py;
   fishes.push(f);
 }
@@ -2361,14 +2361,18 @@ function aiEatFish(predator, prey){
   emitParticles(prey.x, prey.y, 7, 0);
   emitRipple(prey.x, prey.y, prey.size * 2);
 }
+function playerProtectedFromFish(f){
+  // Keep spawn/shield/hazard protection, but a bite only delays its own attacker.
+  return player.spawnProt > 0 || player.invulnTimer > 0 || f.playerBiteReadyAt > survivalTime;
+}
 function playerBitten(f){
-  if(!player.alive||gameState!=="playing"||player.spawnProt>0||player.invulnTimer>0)return;
+  if(!player.alive||gameState!=="playing"||playerProtectedFromFish(f))return;
   if(player.buffs.shield>0){consumeShield(f);return;}
   var loss = window.fishBiteDamage ? fishBiteDamage(f) : 19;
   player.hunger = Math.max(0, player.hunger - loss);
   var ka = Math.atan2(player.y - f.y, player.x - f.x);
   player.vx = Math.cos(ka) * 320; player.vy = Math.sin(ka) * 320;
-  player.invulnTimer = 1.4; player.hurtFlash = 0.5;
+  f.playerBiteReadyAt = survivalTime + 1.4; player.hurtFlash = 0.5;
   shakeTimer = 0.3; shakeI = 6; redFlash = 0.35;
   addPopup(player.x, player.y - player.size, "被" + f.spec.n + "咬中 · 饱食 -" + loss, "#ff6b6b");
   emitParticles(player.x, player.y, 12, 4);
@@ -2402,7 +2406,7 @@ function updateFish(f, dt){
   var k, o, d2v;
   for (k = 0; k < n; k++){
     o = nearbyScratch[k];
-    if (o === f || o.dead) continue;
+    if (o === f || o.dead || o.spec.neutralWildlife) continue;
     d2v = dist2(f.x, f.y, o.x, o.y);
     if (o.size > f.size * CONF.KILL_RATIO){ if (d2v < tD2){ tD2 = d2v; threat = o; } }
     else if (o.size < f.size * CONF.EAT_RATIO && !o.puffBlocked){ if (d2v < pD2){ pD2 = d2v; prey = o; } }
@@ -2469,7 +2473,7 @@ function updateFish(f, dt){
         }
         // 追击玩家接触→咬
         if ((canChasePlayer || canHunt) && pd2 < Math.pow((f.size * 0.45 + player.size * 0.45), 2)){
-          if (player.invulnTimer > 0 || player.spawnProt > 0) { /* 无敌 */ }
+          if (playerProtectedFromFish(f)) { /* 独立咬击冷却或护盾等保护 */ }
           else if (player.buffs.shield > 0){ consumeShield(f); f.huntT = 0; f.huntCd = 8; }
           else if (player.size < f.size * 0.62){ playerDie("被" + sp.n + "吞掉了"); return; }
           else {
@@ -2561,8 +2565,8 @@ function updateFish(f, dt){
         playerEatFish(f);
         f.dead = true;
       } else if (f.size > player.size * CONF.KILL_RATIO){
-        if (player.invulnTimer > 0 || player.spawnProt > 0){
-          // 轻推开
+        if (playerProtectedFromFish(f)){
+          // 同一条鱼刚咬过时不能在同一帧接触吞食；另一条鱼仍可攻击。
           var px2 = player.x - f.x, py2 = player.y - f.y;
           var pdd = Math.sqrt(px2 * px2 + py2 * py2) || 1;
           player.vx += px2 / pdd * 3.5; player.vy += py2 / pdd * 3.5;
@@ -3100,7 +3104,7 @@ function render(time){
     var ringN = 0;
     for (i = 0; i < fishes.length; i++){
       var fr = fishes[i];
-      if (fr.dead || fr.spec.rareDugong || fr.spec.shape === "puff" || fr.size <= player.size * CONF.KILL_RATIO) continue;
+      if (fr.dead || fr.spec.neutralWildlife || fr.spec.rareDugong || fr.spec.shape === "puff" || fr.size <= player.size * CONF.KILL_RATIO) continue;
       if (fr.x < vL || fr.x > vR || fr.y < vT || fr.y > vB) continue;
       var rdd = dist2(fr.x, fr.y, player.x, player.y);
       if (rdd > 900 * 900) continue;
@@ -3644,15 +3648,15 @@ function resetGame(){
 
 </script>
 <script src="expedition.js?v=6.42"></script>
-<script src="ocean-world.js?v=6.42"></script>
-<script src="ocean-biomes.js?v=6.46"></script>
+<script src="ocean-world.js?v=6.50"></script>
+<script src="ocean-biomes.js?v=6.50"></script>
 <script src="wildlife.js?v=6.42"></script>
 <script src="reef-polish.js?v=6.43"></script>
 <script src="geology-color.js?v=6.42"></script>
 <script src="streaming.js?v=6.44"></script>
 <script src="mobile-controls.js?v=6.42"></script>
-<script src="field-guide.js?v=6.42"></script>
-<script src="ocean-life.js?v=6.42"></script>
+<script src="field-guide.js?v=6.49"></script>
+<script src="ocean-life.js?v=6.50"></script>
 <script src="treasure-art.js?v=6.42"></script>
 <script src="prey-markers.js?v=6.42"></script>
 <script src="living-ocean.js?v=6.42"></script>
@@ -3665,7 +3669,7 @@ function resetGame(){
 <script src="ocean-backdrops.js?v=6.42"></script>
 <script src="ocean-foreground.js?v=6.42"></script>
 <script src="cavern-paint.js?v=6.42"></script>
-<script src="cavern-world.js?v=6.45"></script>
+<script src="cavern-world.js?v=6.48"></script>
 <script src="surface-attachments.js?v=6.42"></script>
 <script src="cave-air.js?v=6.42"></script>
 <script src="coral-expansion.js?v=6.45"></script>
@@ -3675,26 +3679,31 @@ function resetGame(){
 <script src="orca-ecology.js?v=6.46"></script>
 <script src="shoal-life.js?v=6.42"></script>
 <script src="depth-bottom-life.js?v=6.42"></script>
-<script src="abyss-world.js?v=6.45"></script>
+<script src="abyss-world.js?v=6.48"></script>
 <script src="abyss-gardens.js?v=6.42"></script>
 <script src="abyss-life.js?v=6.42"></script>
-<script src="lost-realms.js?v=6.45"></script>
-<script src="ruins-art.js?v=6.42"></script>
+<script src="lost-realms.js?v=6.49"></script>
+<script src="ruins-art.js?v=6.49"></script>
 <script src="ocean-atmosphere.js?v=6.45"></script>
 <script src="abyss-diversity.js?v=6.42"></script>
 <script src="supply-art.js?v=6.42"></script>
 <script src="layer-flora.js?v=6.42"></script>
 <script src="main-route-linkage.js?v=6.42"></script>
 <script src="rock-gallery.js?v=6.42"></script>
-<script src="terrain-joins.js?v=6.42"></script>
-<script src="optional-den-trails.js?v=6.45"></script>
-<script src="coral-hinterland.js?v=6.44"></script>
+<script src="terrain-joins.js?v=6.50"></script>
+<script src="optional-den-trails.js?v=6.47"></script>
+<script src="coral-hinterland.js?v=6.48"></script>
 <script src="cave-mouth-light.js?v=6.42"></script>
 <script src="ocean-relics.js?v=6.42"></script>
 <script src="seabed-salvage.js?v=6.42"></script>
 <script src="deep-fluorite.js?v=6.43"></script>
-<script src="caldera-world.js?v=6.43"></script>
+<script src="caldera-world.js?v=6.50"></script>
 <script src="portal-fragments.js?v=6.42"></script>
+<script src="coral-cave-life.js?v=6.47"></script>
+<script src="green-turtle.js?v=6.49"></script>
+<script src="flooded-mine-game.js?v=6.49"></script>
+<script src="flooded-mine-art.js?v=6.49"></script>
+<script src="pelican-ecology.js?v=6.50"></script>
 <script>
 // 链接限定的地图预览，普通游戏保持原有规则。
 var mapPreview = new URLSearchParams(location.search).get('preview') === 'map';
@@ -3725,8 +3734,8 @@ if (mapPreview){
   var depthPicker=document.createElement('div');
   depthPicker.id='bfish-test-depth';
   depthPicker.style.cssText='display:flex;flex-wrap:wrap;gap:4px;padding-top:5px';
-  var previewScenes=[[6000,1900],[17300,5500],[16000,8900],[10000,15000],[15000,21000],[2200,5100,'矿井'],
-    [23500,14500,'神庙'],[14700,13000,'火山'],[25350,2320,'冰洞',65],[12100,10800,'鲸骨迷宫',100],
+  var previewScenes=[[6000,1900],[17300,5500],[16000,8900],[10000,15000],[15000,21000],[2200,5100,'矿井'],[2180,7108,'矿井下层',65],
+    [23500,14500,'神庙'],[14700,13000,'火山'],[24310,4680,'冰冠洞厅',65],[7230,5190,'珊瑚腹地',55],[12100,10800,'鲸骨迷宫',100],
     [5920,7610,'砗磲秘境',80],[5820,6420,'海藻石窟',90],[9830,5270,'珊瑚骨洞',90],[9585,5348,'潜水员遗骸',72],[24565,14532,'亚特兰蒂斯遗迹',95],
     [function(){var l=FLUORITE_LIGHTS.filter(p=>p.kind==='deep').reduce((a,b)=>!a||b.y>a.y?b:a,null);return l?[l.x,l.y-200,'深海萤石',125]:null;},0,'深海萤石'],
     [function(){var p=typeof SHALLOW_WRECK!=='undefined'&&SHALLOW_WRECK.preview;return p?[p.x,p.y,'沉船',p.size||90]:null;},0,'沉船']];

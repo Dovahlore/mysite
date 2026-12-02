@@ -165,7 +165,7 @@ function chooseHabitatSpecies(x,y,small){
  }return SPECIES[0];
 }
 function initHabitatFish(f,sp,x,y,size){
- f.spriteLeft=null;
+ f.spriteLeft=null;f.playerBiteReadyAt=0;
  if(tierOf(sp)===3&&player.size>90)size*=Math.min(1.6,1+(player.size-90)/100);
  var angle=rand(-Math.PI,Math.PI);
  Object.assign(f,{specIdx:SPECIES.indexOf(sp),spec:sp,size:size,x:x,y:y,hx:x,hy:y,vx:0,vy:0,angle:angle,wanderA:angle,tailPhase:rand(0,6.28),hunger:rand(55,85),state:'wander',fleeTimer:0,lungeT:0,huntT:0,huntCd:rand(4,10),aggroTimer:0,aggroCd:4,turnTimer:0,turnInterval:rand(2,5),biome:zoneAt(x,y),dead:false,inflated:0,born:survivalTime,terrainSteer:null,rareDen:null});
