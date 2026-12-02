@@ -10,8 +10,14 @@ var CORAL_BONE_GALLERIES=[
  {p:[[9540,5860],[9760,6100],[10190,6230],[10460,6420],[10440,6650]],r:157}
 ];
 var terrainBeforeCoralHall=RK_init;RK_init=function(){terrainBeforeCoralHall();var r={name:'中层珊瑚巨洞',ax:12400,ay:5500,blobs:[],boxes:[0,0,2800,1600,460,-2960,-260,1340,1000,505,-2480,430,1200,690,410,-3000,-840,870,490,320],caves:[],k:75,z:1,tint:[99,105,124],organic:20,hang:false,cavernRearTheme:'coral-bone'};rockBounds(r);RK_list.push(r);CORAL_CATHEDRAL=r;
- var paths=[{p:[[10600,5000],[11350,4660],[12600,4720],[13800,5140]],r:340},{p:[[10500,5450],[11400,5300],[12900,5500],[14100,5400]],r:480},{p:[[10800,6000],[11900,6270],[13200,6080],[14200,5870]],r:300},{p:[[9000,4700],[10100,5200],[11000,5300]],r:240},{p:[[13600,5400],[14600,5050],[15800,5200]],r:250},{p:[[11800,5000],[11600,4020],[11300,3450]],r:190},{p:[[12800,6050],[12900,6970],[13500,7600]],r:230},{p:[[13900,5800],[15000,6500],[15800,6300]],r:155}];
+ var eastConnector={p:[[13600,5400],[14600,5050],[15800,5200]],r:250};
+ var paths=[{p:[[10600,5000],[11350,4660],[12600,4720],[13800,5140]],r:340},{p:[[10500,5450],[11400,5300],[12900,5500],[14100,5400]],r:480},{p:[[10800,6000],[11900,6270],[13200,6080],[14200,5870]],r:300},{p:[[9000,4700],[10100,5200],[11000,5300]],r:240},eastConnector,{p:[[11800,5000],[11600,4020],[11300,3450]],r:190},{p:[[12800,6050],[12900,6970],[13500,7600]],r:230},{p:[[13900,5800],[15000,6500],[15800,6300]],r:155}];
  addCavernRearPaths(r,paths.concat(CORAL_BONE_GALLERIES));
+ // The existing eastern cut crosses a second host. Give that portion the
+ // same authored rear, clipped to the Sunk City's solid hull; the actual
+ // mouth and exterior beyond the city stay open.
+ var city=RK_list.find(q=>q.name==='沉城矩形迷宫');
+ if(city)addCavernRearPaths(city,[eastConnector]);
  CORAL_BONE_GALLERIES.forEach(g=>carvePath(r,g.p,g.r));
  RK_list.forEach(function(rock){if(rock.ice||rock.ship||rock.wx1<8700||rock.wx0>16200||rock.wy1<3200||rock.wy0>7900)return;paths.forEach(p=>carvePath(rock,p.p,p.r));DEN_DEFS.forEach(d=>{if(!d.vault&&!DEN_TRAILS[d.id]&&d.x>rock.wx0&&d.x<rock.wx1&&d.y>rock.wy0&&d.y<rock.wy1){carvePath(rock,[d.entry,[d.x,d.y]],180);carveChamber(rock,d.x,d.y,d.r||180);}});rkBake(rock);});
  var formations=[
