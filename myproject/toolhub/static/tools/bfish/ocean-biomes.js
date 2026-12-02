@@ -519,6 +519,7 @@ var FEATURE_PATHS=[
  {name:'冰下回环',points:[[22900,4800],[23000,6100],[25200,6100],[25000,4800]],r:280},
  {name:'冰冠深井',points:[[25200,6100],[25200,9200]],r:360},
  {name:'火山斜谷',points:[[17700,8800],[18200,9600],[19800,9800]],r:350},
+ {name:'珊瑚穿礁',points:[[9400,1650],[11000,1700],[12600,1600]],r:290},
  {name:'海藻林回廊',points:[[4650,6150],[5800,5920],[6950,6100]],r:280},
  {name:'火山侧洞',points:[[19400,9500],[20800,9400],[22400,9600]],r:300}
 ];
@@ -532,10 +533,11 @@ function extraRock(name,x,y,blobs,z,tint){var r={name:name,ax:x,ay:y,blobs:blobs
 var terrainBeforeFeatures=RK_init;
 RK_init=function(){
  terrainBeforeFeatures();
- // The western coastal headland shelters a low cavity.
+ // Break up the surface with an inhabited arch and a western coastal headland.
  var coast=shelf('西部大陆岬角',1250,2050,2600,2800,1,[87,116,103]);coast.terrainWave=[100,.6];
  carvePath(coast,[[2200,1600],[1900,2400],[2600,2850]],250);carveChamber(coast,1900,2400,430);addCavernRearCuts(coast,coast.caves.length);
- var forest=extraRock('海藻巨柱林',5800,6100,[-400,0,450,0,-400,550,430,100,450,50,500,750],1,[58,104,95]);carvePath(forest,FEATURE_PATHS[6].points,280);
+ var arch=extraRock('珊瑚穿礁岛',11000,1700,[-600,100,550,0,-100,680,650,100,500],1,[111,121,112]);carvePath(arch,FEATURE_PATHS[6].points,290);
+ var forest=extraRock('海藻巨柱林',5800,6100,[-400,0,450,0,-400,550,430,100,450,50,500,750],1,[58,104,95]);carvePath(forest,FEATURE_PATHS[7].points,280);
  // A rectangular multi-room maze, with loops, dead ends and distinct entrances.
  var city=shelf('沉城矩形迷宫',13700,5580,5700,2600,3,[68,90,111]);city.feature=true;
  carvePath(city,FEATURE_PATHS[0].points,280);carvePath(city,FEATURE_PATHS[1].points,270);
@@ -551,7 +553,7 @@ RK_init=function(){
   carvePath(bridge,[[p[0]-1100,p[1]+120],[p[0],p[1]-50],[p[0]+1100,p[1]+100]],270);
  });
  var divider=shelf('暮光断崖',18200,9400,1400,3400,2,[49,57,78]);divider.feature=true;carvePath(divider,FEATURE_PATHS[5].points,350);
- var vent=extraRock('火山侧洞群',20800,9500,[-600,150,650,0,-100,750,600,100,600],2,[85,52,60]);carvePath(vent,FEATURE_PATHS[7].points,300);carvePath(vent,[[20800,9400],[20800,9900]],230);carveChamber(vent,20800,9900,320);
+ var vent=extraRock('火山侧洞群',20800,9500,[-600,150,650,0,-100,750,600,100,600],2,[85,52,60]);carvePath(vent,FEATURE_PATHS[8].points,300);carvePath(vent,[[20800,9400],[20800,9900]],230);carveChamber(vent,20800,9900,320);
  [3000,6200,13400,16900].forEach(function(x,i){extraRock('深渊海山',x,15000,[-160,150,650,160,-200,570,0,-550,330],2,[34,48,67]);});
  // All intended cross-level routes cut every overlapping solid, including new islands.
  RK_list.forEach(function(r){
