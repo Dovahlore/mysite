@@ -45,7 +45,7 @@ var lifeFoodUpdate=updateFoods;updateFoods=function(dt){
 };
 var lifeUpdate=update;update=function(dt){lifeUpdate(dt);if(gameState!=='playing')return;
  for(var i=INK_CLOUDS.length-1;i>=0;i--){INK_CLOUDS[i].age+=dt;if(INK_CLOUDS[i].age>=INK_CLOUDS[i].life)INK_CLOUDS.splice(i,1);}
- lifeClock+=dt;if(lifeClock>2){lifeClock=0;if(oceanRegion(player.x,player.y)===1&&foodCount('bluecrab')<3)spawnFood('bluecrab');if(foodCount('toxicjelly')<4)spawnFood('toxicjelly');observeDangerGuide();}
+ lifeClock+=dt;if(lifeClock>2){lifeClock=0;if(oceanRegion(player.x,player.y)===1&&foodCount('bluecrab')<3)spawnFood('bluecrab');if(foodCount('toxicjelly')<4)spawnFood('toxicjelly');}
 };
 var lifeReset=resetGame;resetGame=function(){INK_CLOUDS.length=0;lifeClock=0;lifeReset();};
 var lifeVisibility=drawDepthVisibility;drawDepthVisibility=function(time){lifeVisibility(time);if(gameState!=='playing'&&gameState!=='paused')return;ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);
@@ -89,41 +89,66 @@ var lifeFishDraw=drawFishSprite;drawFishSprite=function(f,x,y,s,a,t,inflate,isPl
  g.fillStyle='#bc96ab88';g.strokeStyle='#edb9c6';g.lineWidth=s*.02;g.beginPath();g.moveTo(s*.4,-s*.32);for(var i=0;i<=18;i++){var u=i/18,xx=(.4-u*1.8)*s,yy=-s*(.18+Math.sin(u*Math.PI)*.45)+Math.sin(t*1.8+i)*s*.045;g.lineTo(xx,yy);}for(var i=18;i>=0;i--){var u=i/18;g.lineTo((.4-u*1.8)*s,s*(.18+Math.sin(u*Math.PI)*.45)+Math.sin(t*1.8+i)*s*.045);}g.closePath();g.fill();g.stroke();var grad=g.createLinearGradient(0,-s*.5,0,s*.5);grad.addColorStop(0,'#746579');grad.addColorStop(.5,'#c5aaa2');grad.addColorStop(1,'#665b70');g.fillStyle=grad;g.beginPath();g.ellipse(-s*.45,0,s*.93,s*.4,0,0,Math.PI*2);g.fill();g.fillStyle='#e1c7b6';g.beginPath();g.ellipse(s*.5,0,s*.28,s*.28,0,0,Math.PI*2);g.fill();g.strokeStyle='#bda3a7';g.lineCap='round';for(var i=0;i<10;i++){var yy=(i-4.5)*s*.045;g.lineWidth=s*(i%4===0?.055:.035);g.beginPath();g.moveTo(s*.62,yy);g.bezierCurveTo(s*.95,yy+s*.1*Math.sin(t+i),s*1.35,yy+s*.4*Math.sin(i),s*(1.15+(i%3)*.12),yy+s*.32*Math.sin(t*.7+i));g.stroke();}g.fillStyle='#58485988';for(var i=0;i<18;i++){g.beginPath();g.ellipse(s*(-1.12+(i%6)*.25),s*(-.22+Math.floor(i/6)*.2),s*.04,s*.025,0,0,Math.PI*2);g.fill();}g.fillStyle='#ead7a2';g.beginPath();g.arc(s*.55,-s*.16,s*.115,0,Math.PI*2);g.fill();g.strokeStyle='#192b35';g.lineWidth=s*.045;g.beginPath();g.moveTo(s*.47,-s*.17);g.lineTo(s*.52,-s*.12);g.lineTo(s*.57,-s*.18);g.lineTo(s*.62,-s*.13);g.stroke();}
  ctx.restore();
 };
-var GUIDE_RECORDS={};try{var stored=JSON.parse(localStorage.getItem('bfish-guide-v69')||'{}');if(stored&&typeof stored==='object'&&!Array.isArray(stored))GUIDE_RECORDS=stored;}catch(_){}
+var GUIDE_STORAGE_KEY='bfish-guide-v69',GUIDE_RECORDS=null;
 function guideKey(entry){return entry.food?'food:'+entry.food:'fish:'+entry.spec.n;}
+function loadGuideRecords(){
+ if(GUIDE_RECORDS)return GUIDE_RECORDS;
+ GUIDE_RECORDS=Object.create(null);
+ try{
+  var stored=JSON.parse(localStorage.getItem(GUIDE_STORAGE_KEY)||'{}');
+  if(!stored||typeof stored!=='object'||Array.isArray(stored))return GUIDE_RECORDS;
+  // Historical observation flags exist only for non-catchable wildlife and hazards.
+  SPECIES.forEach(function(sp){var key='fish:'+sp.n;if(guideCatchableSpecies(sp)&&stored[key]===true)GUIDE_RECORDS[key]=true;});
+  Object.keys(FOOD_INFO).forEach(function(type){var key='food:'+type;if(guideCollectibleType(type)&&stored[key]===true)GUIDE_RECORDS[key]=true;});
+ }catch(_){}
+ return GUIDE_RECORDS;
+}
 function saveGuideRecord(key){
- if(GUIDE_RECORDS[key])return false;
- GUIDE_RECORDS[key]=true;
- try{localStorage.setItem('bfish-guide-v69',JSON.stringify(GUIDE_RECORDS));}catch(_){}
+ var records=loadGuideRecords();
+ if(records[key])return false;
+ records[key]=true;
+ try{localStorage.setItem(GUIDE_STORAGE_KEY,JSON.stringify(records));}catch(_){}
  return true;
 }
-function unlockPlayerGuide(key,name){
+function unlockPlayerGuide(key,name,label){
  if(!player.alive||gameState!=='playing'||!saveGuideRecord(key))return;
- addPopup(player.x,player.y-65,'图鉴解锁 · '+name,'#acedd9',true);
+ addPopup(player.x,player.y-65,label+' · '+name,'#acedd9',true);
 }
 function unlockPlayerCatchGuide(f){
- if(!f||!f.spec||f.dead||f.spec.neutralWildlife||f.spec.leviathan||f.puffBlocked)return;
- unlockPlayerGuide('fish:'+f.spec.n,f.spec.n);
+ if(!f||f.dead||f.puffBlocked||!guideCatchableSpecies(f.spec)||f.size>=player.size*CONF.EAT_RATIO)return;
+ unlockPlayerGuide('fish:'+f.spec.n,f.spec.n,'图鉴解锁');
 }
 function unlockFoodGuide(type){
- var info=FOOD_INFO[type];
- if(!info||type==='jelly'||info.hazard)return;
- unlockPlayerGuide('food:'+type,GUIDE_FOOD_NAMES[type]||type);
+ if(!guideCollectibleType(type))return;
+ unlockPlayerGuide('food:'+type,GUIDE_FOOD_NAMES[type]||type,'采集记录');
 }
-// Ordinary prey must be eaten by the player. Non-edible sightings may be
-// recorded quietly, including when wildlife are feeding near the player.
-function observeGuideRecord(key){
- if(player.alive&&gameState==='playing')saveGuideRecord(key);
+function guideEntryView(entry){
+ var unlocked=entry.edible&&!!loadGuideRecords()[guideKey(entry)],label='未知'+(entry.edible&&entry.food?'物品':'生物')+' · '+String(GUIDE_ENTRIES.indexOf(entry)+1).padStart(2,'0');
+ var lines=entry.edible?[entry.food?'尚未采集':'尚未捕食',entry.food?'由你亲自取得后解锁外观与数值':'由你亲自吞食后解锁外观与数值','记录保存在当前浏览器']:['始终仅显示剪影','接近或目击不会解锁','不计入鱼类捕食完成率'];
+ var status=!entry.edible?'不可吞食':unlocked?(entry.food?'已采集':'已捕食'):(entry.food?'未解锁 · 亲自采集后记录':'未解锁 · 亲自吞食后记录');
+ return {unlocked:unlocked,name:unlocked?entry.name:label,lines:unlocked?entry.lines:lines,status:status};
 }
-function observeDangerGuide(){
- foods.forEach(function(f){if(!f.dead&&(f.type==='jelly'||FOOD_INFO[f.type].hazard)&&dist2(f.x,f.y,player.x,player.y)<240*240&&fishCanSeePlayer(f))observeGuideRecord('food:'+f.type);});
- fishes.forEach(function(f){if(!f.dead&&f.spec.leviathan&&dist2(f.x,f.y,player.x,player.y)<700*700&&fishCanSeePlayer(f))observeGuideRecord('fish:'+f.spec.n);});
-}
-function guideEntryView(entry){var unlocked=!!GUIDE_RECORDS[guideKey(entry)];return {unlocked:unlocked,name:unlocked?entry.name:'未知生物 · '+String(GUIDE_ENTRIES.indexOf(entry)+1).padStart(2,'0'),lines:unlocked?entry.lines:[entry.edible?'尚未捕食':'尚未近距离观察','首次'+(entry.edible?'捕食 / 采集':'观察')+'后解锁外观与数值','探索不同海域，记录新的生命','解锁记录保存在当前浏览器']};}
 function prepareGuideImage(entry){
- var art=guideIllustration(entry);entry.art=art.toDataURL('image/png');var g=art.getContext('2d'),image=g.getImageData(0,0,art.width,art.height);for(var i=0;i<image.data.length;i+=4){var alpha=image.data[i+3];image.data[i]=40;image.data[i+1]=67;image.data[i+2]=80;image.data[i+3]=alpha>85?255:0;}g.putImageData(image,0,0);entry.silhouette=art.toDataURL('image/png');entry.image=GUIDE_RECORDS[guideKey(entry)]?entry.art:entry.silhouette;
+ var art=guideIllustration(entry);
+ if(guideEntryView(entry).unlocked)entry.art=art.toDataURL('image/png');
+ var g=art.getContext('2d'),image=g.getImageData(0,0,art.width,art.height);
+ for(var i=0;i<image.data.length;i+=4){var alpha=image.data[i+3];image.data[i]=40;image.data[i+1]=67;image.data[i+2]=80;image.data[i+3]=alpha>85?255:0;}
+ g.putImageData(image,0,0);entry.silhouette=art.toDataURL('image/png');
 }
-function refreshGuideImages(){GUIDE_ENTRIES.forEach(function(entry){entry.image=GUIDE_RECORDS[guideKey(entry)]?entry.art:entry.silhouette;});var unlocked=GUIDE_ENTRIES.filter(function(e){return GUIDE_RECORDS[guideKey(e)];}).length;guide.querySelector('h2').textContent='海洋图鉴 · 已解锁 '+unlocked+' / '+GUIDE_ENTRIES.length;}
+function guideProgress(){
+ var fish=0,caught=0,collectibles=0,collected=0;
+ GUIDE_ENTRIES.forEach(function(e){if(!e.edible)return;if(e.food){collectibles++;if(guideEntryView(e).unlocked)collected++;}else{fish++;if(guideEntryView(e).unlocked)caught++;}});
+ return '鱼类捕食完成率 '+(fish?Math.round(caught*100/fish):0)+'%（'+caught+' / '+fish+'） · 采集 '+collected+' / '+collectibles;
+}
+function refreshGuideImages(){
+ GUIDE_ENTRIES.forEach(function(entry){
+  if(!guideEntryView(entry).unlocked){entry.image=entry.silhouette;return;}
+  if(!entry.art)entry.art=guideIllustration(entry).toDataURL('image/png');
+  entry.image=entry.art;
+ });
+ guide.querySelector('h2').textContent='海洋图鉴';
+ el('t-guide-progress').textContent=guideProgress();
+}
 // Correct the species notes without making locked entries reveal their data.
 var lifeGuideEntries=buildGuideEntries;buildGuideEntries=function(){var entries=lifeGuideEntries();entries.forEach(function(e){if(e.food==='bluecrab'){e.lines[1]='体长至少 36 可吃 · 不足时钳伤 -'+ICE_CRAB_DAMAGE;e.lines[2]='饱食 +11 · 基础成长 +0.065 · 刷新 32 秒';}if(e.spec&&e.spec.cuttle){e.lines=['陆架下方与暮光岩礁 · 避开冰海和火山热区','体长 18–32 · 遇到更大猎手会喷墨','每只仅能喷墨一次 · 墨团约 7.5 秒消散','喷墨后高速逃跑 · 绕出墨团追踪'];}});return entries;};
 // Rock-crevice morays: wait at an actual solid boundary, lunge briefly, then retreat.

@@ -56,7 +56,6 @@ function updatePelican(f,dt){
  if(Math.abs(f.vx)>12&&f.birdState==='dive')f.birdDir=f.vx>0?1:-1;
  var desired=f.birdState==='dive'?Math.atan2(Math.max(0,f.vy),Math.max(28,Math.abs(f.vx))):f.birdState==='lift'?-.36:f.birdState==='bank'?-.18:0;
  f.angle=lerpAngle(f.angle,desired,1-Math.exp(-dt*9));
- if(dist2(player.x,player.y,f.x,f.y)<225**2&&fishCanSeePlayer(f))observeGuideRecord('fish:'+pelicanSpec.n);
 }
 var beforePelicanFish=updateFish;
 updateFish=function(f,dt){if(f.spec===pelicanSpec){updatePelican(f,dt);return;}beforePelicanFish(f,dt);};
@@ -97,10 +96,4 @@ var paintBeforePelican=drawFishSprite;
 drawFishSprite=function(f,x,y,s,a,t,inflate,isPlayer,time){
  if(!isPlayer&&f.spec===pelicanSpec){paintPelican(ctx,x,y,s,a,t,f);return;}
  paintBeforePelican(f,x,y,s,a,t,inflate,isPlayer,time);
-};
-var guideBeforePelican=buildGuideEntries;
-buildGuideEntries=function(){
- var entries=guideBeforePelican(),row=entries.find(e=>e.spec===pelicanSpec);
- if(row){row.type='wildlife';row.edible=false;row.lines=['浪尖附近 · 少量在暖海滑翔','长喙与喉囊 · 俯冲入水捕捉小鱼','偏好靠近水面的飞鱼 · 捕获后浮回水面','不会攻击玩家 · 近距离观察解锁'];}
- return entries;
 };

@@ -48,7 +48,6 @@ updateFish=function(f,dt){
  f.turtlePhase=(u+step)%h.loop.length;
  var p=greenTurtlePoint(h,f.turtlePhase);f.x=p[0];f.y=p[1];
  f.angle=lerpAngle(f.angle,Math.atan2(ahead[1]-here[1],ahead[0]-here[0]),1-Math.exp(-dt*2.8));f.tailPhase+=dt*2.2;
- if(dist2(f.x,f.y,player.x,player.y)<230**2&&fishCanSeePlayer(f))observeGuideRecord('fish:'+greenTurtleSpec.n);
 };
 function paintGreenTurtle(g,x,y,size,angle,phase){
  g.save();g.translate(x,y);g.scale(size,size);
@@ -91,16 +90,3 @@ drawFishSprite=function(f,x,y,size,a,phase,inflate,isPlayer,time){
  if(!isPlayer&&f.spec===greenTurtleSpec){paintGreenTurtle(ctx,x,y,ctx.canvas===canvas?size:size*.84,a,phase);return;}
  drawBeforeGreenTurtle(f,x,y,size,a,phase,inflate,isPlayer,time);
 };
-var guideBeforeGreenTurtle=buildGuideEntries;
-buildGuideEntries=function(){
- var entries=guideBeforeGreenTurtle(),e=entries.find(v=>v.spec===greenTurtleSpec);
- if(e){e.type='wildlife';e.edible=false;e.lines=['第 1–2 层 · 温暖、开阔水域少量出现','海洋爬行动物 · 有橄榄色甲壳和宽鳍肢','不会攻击，也不能吞食','靠近观察即可解锁'];}
- return entries;
-};
-var greenTurtleFilter=document.createElement('button');
-greenTurtleFilter.className='t-btn';greenTurtleFilter.dataset.filter='wildlife';greenTurtleFilter.textContent='观察生物';
-greenTurtleFilter.setAttribute('aria-pressed','false');greenTurtleFilter.onclick=function(){
- el('t-guide-filter').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===greenTurtleFilter)));
- renderGuideCards('wildlife');
-};
-el('t-guide-filter').appendChild(greenTurtleFilter);
